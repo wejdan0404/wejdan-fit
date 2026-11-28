@@ -1,13 +1,14 @@
 {
   "version": "V7.0",
-  "date": "2026-11-27",
+  "date": "2026-11-28",
   "runId": "scheduled-08-rc-verification",
   "scheduledRunsConsumed": 9,
-  "headExamined": "73053194d49d254e99d6bb3064eebfb71b3540dc",
-  "latestImplementationCommit": "64bbe2a9b1c66e6ad56577f5c51e3021d6c18319",
+  "headExamined": "abb076e2f9a79246ebc60a4d6a66c386066792c2",
+  "latestImplementationCommit": "abb076e2f9a79246ebc60a4d6a66c386066792c2",
   "phase": "RC-01 safety patch, V7 gates unchanged",
   "completedIds": [
     "V7-001",
+    "V7-002",
     "V7-003",
     "V7-004",
     "V7-005",
@@ -16,12 +17,8 @@
   ],
   "partial": [
     {
-      "id": "V7-002",
-      "reason": "Exact-SHA synthetic characterization CI success for 19f2759; M01/M02 reproduced, M04–M06 still require audit. No app repair."
-    },
-    {
       "id": "V7-008",
-      "reason": "Six original indexed scientific references verified and mapped; local competitor claims, licenses and further clinical/nutrition evidence pending."
+      "reason": "V7-008 remains partial. Source/name coverage is recorded for R1(18), R2(18), R3 local(7), R4(13), plus bounded E01-E09 review. It does not validate every matrix claim or license. Claim-row audit and selected nutrition/storage/behavior references remain; see GOAL_EVALUATION.md. Crosswalk: 152 unique IDs matching baseline; Feature Matrix: 86 source acceptance rows."
     },
     {
       "id": "V7-009",
@@ -30,27 +27,31 @@
   ],
   "blocked": [],
   "nextIds": [
-    "V7-002",
     "V7-008",
     "V7-009",
     "V7-011",
     "V7-016"
   ],
   "artifacts": [
-    "tests/pwa-preflight.test.js",
     ".github/workflows/quality.yml",
-    "docs/MASTER_PROGRAM_V7_AR.md",
-    "docs/FEATURE_MATRIX_V7_AR.md",
     "docs/BASELINE_AUDIT_V7_AR.md",
-    "docs/STORAGE_MUTATION_AUDIT_V7_AR.md",
     "docs/BEHAVIOR_TRACE_V7_AR.md",
     "docs/CODE_CAPABILITY_MAP_V7_AR.md",
-    "tests/regression.js",
-    "tests/fit-next.test.js",
-    "docs/STORAGE_CI_VERIFICATION_V7_AR.md",
-    "docs/UNIFIED_REQUIREMENTS_V7_AR.md",
     "docs/EVIDENCE_REGISTER_V7_AR.md",
-    "docs/RC_01_TODAY_AR.md"
+    "docs/FEATURE_MATRIX_V7_AR.md",
+    "docs/MASTER_PROGRAM_V7_AR.md",
+    "docs/RC_01_TODAY_AR.md",
+    "docs/STORAGE_CI_VERIFICATION_V7_AR.md",
+    "docs/STORAGE_MUTATION_AUDIT_V7_AR.md",
+    "docs/UNIFIED_REQUIREMENTS_V7_AR.md",
+    "GOAL_CURRENT.md",
+    "GOAL_EVALUATION.md",
+    "GOAL_HEARTBEAT.md",
+    "GOAL_HISTORY.json",
+    "GOAL_QUEUE.json",
+    "tests/fit-next.test.js",
+    "tests/pwa-preflight.test.js",
+    "tests/regression.js"
   ],
   "tests": {
     "baseline": {
@@ -91,9 +92,9 @@
       "scope": "static review; new failure reproduction pending"
     },
     "latestVerifiedCI": {
-      "sha": "57d050623712c43838e28f75d5ab875aa3ed7416",
-      "id": 45946018546,
-      "conclusion": "success"
+      "id": 46034324634,
+      "conclusion": "success",
+      "sha": "abb076e2f9a79246ebc60a4d6a66c386066792c2"
     },
     "scheduled01": {
       "baseHead": "160f0cff0490bd877e8807eff792ab528aabb86e",
@@ -213,6 +214,67 @@
       "baselineConclusion": "success",
       "newTest": "pending CI",
       "scope": "Synthetic denied recovery-key read and malformed recovery JSON; no device"
+    },
+    "manualContinuation": {
+      "ci": [
+        {
+          "conclusion": "success",
+          "sha": "abb076e2f9a79246ebc60a4d6a66c386066792c2",
+          "runId": 46034324634
+        },
+        {
+          "conclusion": "success",
+          "sha": "e63b1cf7d50f0e19eee791759d32c0235fbf071c",
+          "runId": 46034307745
+        }
+      ],
+      "head": "abb076e2f9a79246ebc60a4d6a66c386066792c2",
+      "httpBrowserCases": {
+        "restPersistence": "PASS",
+        "deniedWrite": "PASS",
+        "malformedPresentImport": "PASS",
+        "serviceWorkerOfflineReload": "PASS",
+        "exportImportRestore": "PASS",
+        "corruptStoredJSON": "PASS"
+      },
+      "syntaxChecks": 9,
+      "httpBrowserEvidence": "Codex workspace work/http-smoke-evidence.json; synthetic only",
+      "scheduledRunsConsumedUnchanged": 9,
+      "type": "manual",
+      "releaseGates": {
+        "humanSafetyContentReview": "PENDING",
+        "iphoneSafariHomeScreenVoiceOver": "NOT_TESTED",
+        "release": "NO-GO",
+        "rcStatus": "PARTIAL",
+        "ownerApproval": "PENDING"
+      },
+      "repositoryWrittenToGitHub": false,
+      "localTestsConclusion": "all passed",
+      "localTests": [
+        "tests/regression.js",
+        "tests/fit-core.test.js",
+        "tests/fit-next.test.js",
+        "tests/exercise-coach.test.js",
+        "tests/exercise-alternatives.test.js",
+        "tests/masari-merge.test.js",
+        "tests/pwa-preflight.test.js"
+      ],
+      "syntaxConclusion": "all passed"
+    },
+    "httpAcceptance": {
+      "cases": {
+        "serviceWorkerOfflineReload": "PASS",
+        "restReload": "PASS",
+        "backupRestore": "PASS",
+        "deniedStorageWrite": "PASS",
+        "malformedImportPreservesBytes": "PASS",
+        "corruptStoredDataProtection": "PASS"
+      },
+      "humanReview": "PENDING",
+      "evidence": "Codex workspace work/http-smoke-evidence.json (not committed)",
+      "head": "abb076e2f9a79246ebc60a4d6a66c386066792c2",
+      "iphone": "NOT_TESTED",
+      "browser": "Playwright Chromium headless, HTTP localhost, 390x844, synthetic data"
     }
   },
   "tasks": [
@@ -231,8 +293,8 @@
       "phase": "R",
       "focus": "تثبيت نقطة الانطلاق",
       "task": "تدقيق PR والكود",
-      "status": "PARTIAL",
-      "note": "Exact-SHA synthetic characterization CI success for 19f2759; M01/M02 reproduced, M04–M06 still require audit. No app repair."
+      "status": "DONE",
+      "note": "Bounded M04-M06 audit completed on current code with synthetic VM fixture. M04/M06 not reproduced; M05 confirmed: failed Masari merge primary save can replace prior recovery snapshot. Repair acceptance routed to existing build task 29; no production code changed. Evidence: docs/STORAGE_MUTATION_AUDIT_V7_AR.md addendum, temporary probe removed."
     },
     {
       "id": "V7-003",
@@ -286,7 +348,7 @@
       "focus": "مصفوفة المنافسين",
       "task": "تدقيق الأدلة",
       "status": "PARTIAL",
-      "note": "Six original indexed scientific references verified and mapped; local competitor claims, licenses and further clinical/nutrition evidence pending."
+      "note": "R1/R2/R3-local/R4 names linked to bounded primary sources; E01-E09 claims narrowed to observed abstract/bibliographic scope. Full priority claim-row and selected nutrition/storage/behavior source/license review remains; see GOAL_EVALUATION.md."
     },
     {
       "id": "V7-009",
@@ -3108,25 +3170,12 @@
   ],
   "nextActions": [
     {
-      "id": "V7-002",
-      "priority": "P0",
-      "action": "Bounded audit M04–M06; classify reproducible failures and hand off repair acceptance to build gate instead of repeated review",
-      "files": [
-        "app.js",
-        "tests/regression.js"
-      ],
-      "dependencies": [
-        "V7-003"
-      ],
-      "acceptance": "Evidence, fixture, failure vs risk separated; no production change",
-      "reason": "Data integrity; one bounded lane"
-    },
-    {
       "id": "V7-008",
       "priority": "P1",
-      "action": "Verify local competitor primary claims and licensing/source registry; extend scientific evidence to fear avoidance and enjoyment",
+      "action": "Audit exact remaining priority claim rows and selected behavioral/nutrition/storage sources; then validate refs, JSON, all 360 task IDs, exact 152-ID set, readback and scheduledRunsConsumed=9.",
       "files": [
-        "docs/EVIDENCE_REGISTER_V7_AR.md"
+        "docs/EVIDENCE_REGISTER_V7_AR.md",
+        "docs/COMPETITOR_RESEARCH_ROUND_03_AR.md"
       ],
       "dependencies": [
         "V7-001"
@@ -3184,6 +3233,15 @@
       "source": "docs/STORAGE_MUTATION_AUDIT_V7_AR.md",
       "scope": "12 baseline risks; no feature scope expansion",
       "decision": "Data loss P0 ahead of UX enhancement; code fixes deferred until V7 design/build gates"
+    },
+    {
+      "status": "BUILD_GATE_REQUIRED",
+      "scope": "Masari merge backup-slot transaction under denied primary-key write",
+      "taskReference": "V7-029",
+      "acceptance": "On failed merge preserve primary stored bytes, active state, and any prior recovery-slot bytes; on success recovery snapshot equals exact pre-merge state; truthful UI if recovery rollback fails",
+      "id": "V7-002-M05-RECOVERY-ATOMICITY",
+      "source": "Synthetic VM reproduction in docs/STORAGE_MUTATION_AUDIT_V7_AR.md",
+      "decision": "No app fix during bounded audit; route acceptance to existing task 29 after design/dependency gate"
     }
   ],
   "decisionLog": [
@@ -3261,6 +3319,14 @@
       "after": "count retained 9; new synthetic recovery read tests queued",
       "reason": "Avoid double-counting and protect continuity",
       "evidence": "GitHub exact-head CI 46016384635; tests/regression.js"
+    },
+    {
+      "before": "V7-002 PARTIAL; M04-M06 pending bounded audit",
+      "run": "manual-heartbeat-v7-002-audit",
+      "evidence": "docs/STORAGE_MUTATION_AUDIT_V7_AR.md and docs/STORAGE_CI_VERIFICATION_V7_AR.md",
+      "after": "V7-002 DONE with M05 repair acceptance queued at build gate",
+      "reason": "M05 reproduced, while M04/M06 were not reproduced; avoid repeating review and preserve phase gates",
+      "decision": "Close bounded M04-M06 audit after classifying synthetic outcomes; route M05 repair to existing backup/restore build task 29"
     }
   ],
   "lastScheduledRun": {
@@ -3284,41 +3350,53 @@
     "status": "PARTIAL",
     "scope": "Existing app personal-use release candidate; separate from V7 expansion",
     "implementationCommit": "64bbe2a9b1c66e6ad56577f5c51e3021d6c18319",
-    "ci": "Exact SHA 73053194d49d254e99d6bb3064eebfb71b3540dc GitHub Actions 46024793037 completed/success (synthetic CI only)",
+    "ci": "Exact HEAD CI run 46034324634 success; e63b1cf exact SHA run 46034307745 success; local Node suite and synthetic HTTP browser acceptance pass; real iPhone/review/approval pending",
     "release": "NO-GO",
     "remaining": [
-      "HTTP browser import/export/restore/offline smoke",
-      "Safety/content audit and real iPhone/Safari",
-      "Explicit owner approval"
+      "Real iPhone Safari/Home Screen/VoiceOver",
+      "Human safety/content review",
+      "Explicit owner release approval"
     ],
-    "lastVerifiedHead": "73053194d49d254e99d6bb3064eebfb71b3540dc",
-    "mutationAudit": "M04/M05 rollback verified; emergency recovery-key swap now checks write and warns on failure; synthetic test pending CI",
+    "lastVerifiedHead": "abb076e2f9a79246ebc60a4d6a66c386066792c2",
+    "mutationAudit": "M04/M05 rollback verified; emergency recovery-key swap checks write and warns on failure; regression suite passed locally at abb076e; browser denied-write smoke passed synthetic localStorage denial",
     "verificationEvidence": {
-      "sha": "73053194d49d254e99d6bb3064eebfb71b3540dc",
-      "workflowRunId": 46024793037,
-      "conclusion": "success",
-      "scope": "synthetic CI only",
-      "documentCommit": "308298d4bd0af6e5bfdecee5b499f22b52532ef1"
+      "alsoVerified": [
+        {
+          "workflowRunId": 46034307745,
+          "sha": "e63b1cf7d50f0e19eee791759d32c0235fbf071c",
+          "conclusion": "success"
+        }
+      ],
+      "workflowRunId": 46034324634,
+      "scope": "GitHub exact-HEAD CI plus seven local Node tests and synthetic local HTTP Chromium acceptance; no iPhone or human review",
+      "sha": "abb076e2f9a79246ebc60a4d6a66c386066792c2",
+      "conclusion": "success"
     },
     "ordinalNote": "No trustworthy scheduled occurrence identifier available; preserved scheduledRunsConsumed",
     "browserAcceptance": {
-      "status": "BLOCKED",
-      "reason": "No real HTTP browser/iPhone execution in this turn; manual acceptance protocol recorded",
-      "artifact": "docs/RC_01_TODAY_AR.md",
-      "commit": "185a5f0127958dd24e8bd1f91a989cd808da524d",
-      "cases": 8
+      "reason": "Local Chromium headless on localhost HTTP passed listed synthetic acceptance cases; not real iPhone/VoiceOver or human content review",
+      "testedSha": "abb076e2f9a79246ebc60a4d6a66c386066792c2",
+      "status": "PARTIAL",
+      "cases": [
+        "rest persistence after two reloads",
+        "synthetic export/import/restore with recovery snapshot",
+        "malformed-present rejection without stored-byte changes",
+        "corrupt JSON blocked and raw private export",
+        "denied primary-key write retains bytes and shows failure",
+        "offline reload after Service Worker control"
+      ],
+      "artifact": "work/http-smoke-evidence.json (outside repository); docs/RC_01_TODAY_AR.md"
     },
     "contentAudit": {
       "status": "PARTIAL",
-      "scope": "static code and warning copy only",
+      "scope": "Static code/copy inspection plus local rendered HTTP Chromium acceptance for general shell and rest flow; nutrition/movement warning review is not exhaustive and human review/device remain outstanding",
       "artifact": "docs/RC_01_TODAY_AR.md",
       "commit": "56b140b41b0a9e38e3984e8af4ba0ac175b90aa3",
       "codeBlob": "42c0803704d0305c5400b7c09486716691eb07d3",
       "outstanding": [
-        "synthetic unknown/avoid allergen path tests",
-        "rendered UI review",
-        "clinical/content review",
-        "real device"
+        "Rendered nutrition and movement warning review across all routes",
+        "Human safety/content review",
+        "Real iPhone and VoiceOver"
       ]
     },
     "syntheticAllergenRegression": {
@@ -3332,61 +3410,41 @@
         "known allergen overrides reviewed flag",
         "unverified portion remains unverified"
       ],
-      "ci": "No workflow run returned for exact commit at check time; NOT VERIFIED",
+      "ci": "Exact SHA e63b1cf workflow 46034307745 completed/success; synthetic classification only, not rendered consent or clinical clearance",
       "scope": "mock classification, not rendered consent or clinical clearance"
     }
   },
   "rcNextActions": [
     {
-      "id": "RC-01-C-CI",
-      "priority": "P0",
-      "action": "Check GitHub Actions exact SHA e63b1cf and fix any failed regression",
       "files": [
-        "tests/regression.js"
-      ],
-      "dependencies": [],
-      "acceptance": "completed/success on exact SHA or documented failure",
-      "reason": "New tests have not been verified"
-    },
-    {
-      "id": "RC-01-B",
-      "priority": "P0",
-      "action": "Execute eight documented acceptance cases on real localhost HTTP browser using isolated synthetic profile; record exact SHA and outcomes",
-      "files": [
-        "app.js",
-        "sw.js",
-        "tests/regression.js"
-      ],
-      "dependencies": [],
-      "acceptance": "Real-origin browser evidence for import/export, corruption, denial and offline or BLOCKED with environment reason",
-      "reason": "Documented acceptance protocol exists; execution evidence still missing"
-    },
-    {
-      "id": "RC-01-C",
-      "priority": "P0",
-      "action": "Run synthetic allergen avoid/unknown and consent-path tests; inspect rendered warnings and alternative movement paths",
-      "files": [
-        "app.js",
-        "fit-data.js",
         "docs/RC_01_TODAY_AR.md"
       ],
-      "dependencies": [],
-      "acceptance": "Executable regression plus exact-SHA CI and reviewed warnings; no medical approval claim",
-      "reason": "Static review identified existing safeguards but did not establish end-to-end coverage"
-    },
-    {
       "id": "RC-01-D",
-      "priority": "P0",
-      "action": "iPhone Safari offline/restore test and owner release approval",
-      "files": [
-        "docs/RC_01_TODAY_AR.md"
-      ],
+      "action": "Complete real iPhone Safari/Home Screen backup/restore and VoiceOver; obtain human safety/content review and explicit owner release approval",
       "dependencies": [
         "RC-01-B",
         "RC-01-C"
       ],
-      "acceptance": "Real device evidence and explicit approval, otherwise BLOCKED",
-      "reason": "Final release gate"
+      "reason": "Final release gate; Chromium/CI do not satisfy it",
+      "priority": "P0",
+      "acceptance": "Real-device evidence and named human review plus explicit approval; otherwise remain NO-GO"
     }
-  ]
+  ],
+  "goalManagement": {
+    "currentGoalId": "01a21e03-c7ca-7c80-ac6a-e3490d5e5e9b",
+    "currentGoalThreadId": "01a21e4d-8ea5-7393-a83d-f6ad63de1bc6",
+    "nativeSuccessorChaining": "unsupported by thread Goal API; heartbeat maintains queue and follows authorized work",
+    "acceptance": "Goal files, RC note, and checkpoint updated and read back; 360 task IDs remain unique; scheduledRunsConsumed remains 9",
+    "evaluation": "GOAL_EVALUATION.md",
+    "repositoryWrite": "local working tree only; no GitHub write",
+    "queue": "GOAL_QUEUE.json",
+    "heartbeat": "wejdan-fit-v7-goal-queue-continuation ACTIVE (daily, current thread)",
+    "history": "GOAL_HISTORY.json",
+    "currentGoalStatus": "IN_PROGRESS",
+    "nextQueuedObjective": "V7-009",
+    "nativeSuccessorGoal": "unsupported by current thread Goal API; durable queue advanced, no successor Goal falsely claimed",
+    "lastHeartbeatFinding": "V7-008 remains IN_PROGRESS. Local readback complete: 152 IDs match archived HEAD; 360 tasks unique; E01-E80 are current evidence IDs; JSON valid; scheduledRunsConsumed=9. Daily queue continuation remains the authorized persistence mechanism. Next work: audit exact priority claim rows and reconcile outstanding behavior/nutrition/storage source/license records.",
+    "currentGoalTitle": "V7-008 evidence verification",
+    "nativeGoalStatus": "usageLimited"
+  }
 }

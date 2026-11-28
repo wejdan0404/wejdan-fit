@@ -53,3 +53,29 @@ Source inspected: `app.js` blob `42c0803704d0305c5400b7c09486716691eb07d3` and `
 **Safety issue to resolve before GO:** do not equate an ingredient string scan or a checked box with proof of allergen absence; unknown ingredients, label changes and cross-contact remain unresolved. This is a review gate, not a claim that a concrete bypass was reproduced. Test with synthetic ingredient fixtures, including unknown and `avoid` statuses, and inspect the rendered copy. No personal medical/food data or source file copied into the repo.
 
 Next: run actual-origin browser acceptance protocol, then fix only reproduced P0 failures; run exact-SHA CI on any code changes. Real iPhone, safety/content review and owner approval remain BLOCKED release gates. NO-GO.
+
+## RC-01-B — Chromium HTTP acceptance executed locally (manual continuation, 27 Nov 2026)
+Tested source: `abb076e2f9a79246ebc60a4d6a66c386066792c2` on an isolated localhost HTTP origin, Playwright Chromium headless, viewport 390×844, Arabic locale, synthetic records only. No production origin or personal record was used.
+
+| Case | Result | Evidence |
+|---|---|---|
+| Rest choice + persistence | PASS | Explicit rest choice survived two reloads and rendered the rest state. |
+| Export/import/restore | PASS | Exported a synthetic backup; malformed-present `meals` object was rejected without changing stored bytes; valid restore preview required consent; restore wrote state and pre-restore snapshot matched original bytes. |
+| Corrupt local state | PASS | Malformed synthetic JSON showed blocked recovery UI; original bytes remained identical; private raw export matched original. |
+| Denied localStorage write | PASS | Synthetic quota denial preserved existing bytes, displayed failed-save status, and left setup available for retry. |
+| Service Worker/offline | PASS | Service Worker controlled the HTTP page and populated `wejdan-fit-static-rc1-storage-guard`; Playwright offline reload served the cached app shell. |
+| JavaScript/Node regression | PASS | All seven project test commands and nine JavaScript `node --check` commands passed locally at the tested checkout. |
+
+Raw evidence summary: `work/http-smoke-evidence.json` in the Codex workspace (not committed; contains no private user records). GitHub Actions was checked live: run [46034324634](https://github.com/wejdan0404/wejdan-fit/actions/runs/46034324634) succeeded for exact HEAD; run [46034307745](https://github.com/wejdan0404/wejdan-fit/actions/runs/46034307745) succeeded for `e63b1cf7d50f0e19eee791759d32c0235fbf071c`.
+
+**Limit:** Chromium headless is a local HTTP browser test, not iPhone Safari/Home Screen/VoiceOver or human clinical/content approval. RC-01 remains PARTIAL and release remains NO-GO pending real-device testing, human safety/content review, and explicit owner release approval.
+
+## 2026-11-27 — Manual RC-01 browser evidence refresh
+- Examined branch HEAD: `abb076e2f9a79246ebc60a4d6a66c386066792c2`. Live CI: run 46034324634 success on this exact HEAD; run 46034307745 success on `e63b1cf7d50f0e19eee791759d32c0235fbf071c`.
+- Local HTTP Chromium headless test with synthetic data passed rest persistence after two reloads, export/import restore with explicit consent and matching recovery snapshot, malformed import byte preservation, corrupt-storage block/raw export, denied-storage write handling, and offline service-worker cache reload.
+- All seven project test commands and nine JavaScript syntax checks passed locally. Evidence details are in `work/http-smoke-evidence.json` outside the repository.
+- RC-01 remains PARTIAL / release NO-GO; real iPhone Safari/Home Screen/VoiceOver, human safety/content review, and owner approval are still required.
+- This manual continuation does not consume a scheduled occurrence. `scheduledRunsConsumed` remains 9; task count and IDs remain 360 unchanged.
+
+## V7-002 bounded audit result — manual Heartbeat, 27 Nov 2026
+The M04–M06 probe is recorded in `docs/STORAGE_MUTATION_AUDIT_V7_AR.md`. M04/M06 were not reproduced in the temporary synthetic VM fixture. M05 was reproduced: a denied primary save during Masari merge leaves active memory unchanged but has already replaced the prior recovery snapshot. This is not a personal-data incident and no real data was used. Repair acceptance is routed to existing build task 29 after gates; no application fix was made. RC remains PARTIAL / NO-GO.

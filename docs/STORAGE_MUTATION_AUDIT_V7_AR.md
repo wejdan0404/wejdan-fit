@@ -35,3 +35,16 @@
 
 ## Change control
 No application code changed in this audit. All fixes are proposals pending research/design acceptance gate. Avoid retroactively marking the above as tests passed. Preserve `wejdan-fit-app-v1`, previous backups and draft PR. Source: [app.js](../app.js), [fit-next.js](../fit-next.js), [unit tests](../tests/fit-next.test.js), [regression](../tests/regression.js), [browser smoke](../tests/browser_smoke.py).
+
+## Bounded V7-002 follow-up — M04–M06 (manual Heartbeat, 27 Nov 2026)
+Evidence fixture: temporary VM copy of `tests/regression.js`, synthetic Map-backed localStorage, with `masari-migration.js` loaded into the fixture. The probe file was removed after execution; no application or committed test code changed.
+
+| Check | Observation | Classification |
+|---|---|---|
+| M04: denied set write when no workout record exists | The rejected write removed the newly-created workout entry; no phantom workout remained in state. | NOT REPRODUCED in synthetic VM fixture. Existing checkpoint test also covers rollback for legacy workout fields/trainingSets. Not a real browser/device result. |
+| M05: denied primary save during Masari merge | `masariConfirmMerge()` writes the current state to the recovery key before saving merged state. When the primary key write is rejected, current memory rolls back but the previous recovery-key bytes have already been replaced. | CONFIRMED synthetic data-integrity defect in VM. The pre-existing recovery snapshot is lost in this failure ordering. No real backup or personal data used. |
+| M06: failed save and validation normalization | `validateState` normalizes a copied value (`migrateState` clones input); after a denied write, the active in-memory object remained byte-for-byte equivalent to its pre-save JSON in the synthetic fixture. | NOT REPRODUCED. This verifies the inspected save path only; it is not exhaustive. |
+
+**Repair handoff for the existing build gate (no code change in this audit):** on a denied primary save during merge, preserve both the primary stored bytes and any pre-existing recovery-key bytes; retain active in-memory state; and expose truthful failure. On successful merge, recovery bytes must equal the exact pre-merge state. Exercise both absent and already-populated recovery slots with synthetic fixtures. Do not change the storage key/schema. If recovery-slot rollback itself is denied, show that limitation and preserve every remaining copy.
+
+Classification: M04/M06 are bounded non-reproductions, not proof of universal absence. M05 is a reproduced synthetic VM defect, not a user incident. Route its repair acceptance to build task 29 (backup/restore) after design/dependency gate; do not repeat this same audit. V7-002's bounded audit criterion is complete; RC remains PARTIAL / NO-GO.

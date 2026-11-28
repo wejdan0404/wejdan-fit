@@ -31,3 +31,10 @@
 5. V7-010: only after integrity and research gates, prioritize remediation backlog; do not silently enter build phase.
 
 No sensitive or real user records were accessed or published.
+
+## Manual Heartbeat continuation — M04–M06 bounded probe (27 Nov 2026)
+- Examined `app.js`, `fit-next.js`, `masari-migration.js`, and existing synthetic mutation tests at branch HEAD `abb076e2f9a79246ebc60a4d6a66c386066792c2`.
+- Temporary VM-only probe: M04 denied set write did not leave a phantom workout entry; M06 failed save did not mutate in-memory state through validation normalization. Both NOT REPRODUCED in the fixture.
+- M05 CONFIRMED in a synthetic fixture: Masari merge overwrites the prior recovery snapshot before attempting the primary-state save. Denying the primary write restores in-memory state but leaves the recovery slot replaced. This is a bounded VM result, not a user incident or real-browser result.
+- Repair acceptance is handed to existing build task 29 (backup/restore) after dependency/design gates: preserve primary bytes and any prior recovery slot on failed merge; successful merge recovery snapshot equals exact pre-merge state; report any inability to restore the recovery slot. No app code or schema/key change made in this audit.
+- Probe passed after fixture setup; temporary test was removed. Existing project tests previously passed at this HEAD; no project files except audit/checkpoint/goal records are changed here.
