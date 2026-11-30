@@ -31,7 +31,7 @@ submit(x,'settingsForm',{startWeight:'-100',targetWeight:'65',height:'168',age:'
 assert.strictEqual(x.ctx.__test.getState().settings.startWeight,badStart);
 submit(x,'mealForm',{name:'invalid',date:'2026-11-23',slot:'وجبة 1',cal:'-50',protein:'20',carbs:'40',fat:'10'});
 assert.strictEqual(x.ctx.__test.getState().meals.length,0,'negative meal rejected');
-submit(x,'mealForm',{name:'test meal',date:'2026-11-23',slot:'وجبة 1',cal:'500',protein:'',carbs:'',fat:''});
+submit(x,'mealForm',{name:'test meal',date:x.ctx.__test.today(),slot:'وجبة 1',cal:'500',protein:'',carbs:'',fat:''});
 assert.strictEqual(x.ctx.__test.getState().meals.length,1,'valid meal saved');
 assert.strictEqual(x.ctx.__test.getState().meals[0].protein,null,'missing macros not treated as measured 0');
 assert.strictEqual(x.ctx.__test.nutrientCoverage().protein,false,'missing protein must be incomplete');
