@@ -11,11 +11,13 @@ function makeEnv(){
  const ctx={window:win,document:doc,localStorage:storage,navigator:{userAgent:'Mozilla/5.0 (iPhone)'},location:{protocol:'file:'},console,Date,JSON,Intl,Math,Number,String,Array,Set,Map,Object,Boolean,RegExp,parseInt,parseFloat,isNaN,Error,URL,clearTimeout(){},setTimeout(){},clearInterval(){},setInterval(){},confirm(){return true},FormData:class{constructor(form){this.form=form}entries(){return Object.entries(this.form.data)}},FileReader:FR};
  vm.createContext(ctx);
  vm.runInContext(fs.readFileSync(path+'fit-data.js','utf8'),ctx);
+ vm.runInContext(fs.readFileSync(path+'masari-catalog.js','utf8'),ctx);
+ vm.runInContext(fs.readFileSync(path+'masari-migration.js','utf8'),ctx);
  vm.runInContext(fs.readFileSync(path+'fit-core.js','utf8'),ctx);
  vm.runInContext(fs.readFileSync(path+'fit-next.js','utf8'),ctx);
  vm.runInContext(fs.readFileSync(path+'exercise-coach.js','utf8'),ctx);
  vm.runInContext(fs.readFileSync(path+'exercise-alternatives.js','utf8'),ctx);
- const src=fs.readFileSync(path+'app.js','utf8').replace(/init\(\);\s*\}\)\(\);\s*$/,'globalThis.__test={getState:()=>state,handleClick,handleSubmit,handleChange,save,workoutFinished,workoutHistory,importJSON,restoreEmergencyBackup,today,nutrientCoverage,validDate,weeklySnapshot,setSessionForTest:(value)=>{selectedSession=value}};init();})();');
+ const src=fs.readFileSync(path+'app.js','utf8').replace(/init\(\);\s*\}\)\(\);\s*$/,'globalThis.__test={getState:()=>state,prepareMasariForTest:(raw)=>{masariPendingBackup=raw},masariConfirmMerge,handleClick,handleSubmit,handleChange,save,workoutFinished,workoutHistory,importJSON,restoreEmergencyBackup,today,nutrientCoverage,validDate,weeklySnapshot,setSessionForTest:(value)=>{selectedSession=value}};init();})();');
  vm.runInContext(src,ctx,{timeout:3000});return {ctx,els};
 }
 function submit(x,id,fields){x.ctx.__test.handleSubmit({target:{id,data:fields},preventDefault(){}})}
@@ -191,3 +193,33 @@ const estimate=allergyEnv.ctx.window.FIT_NEXT.recipePortion({servings:1,cal:400,
 assert.strictEqual(estimate.cal,200,'synthetic portion estimate scales');
 assert.strictEqual(estimate.verified,false,'unverified recipe must remain unverified');
 console.log('PASS: RC-01-C synthetic allergen unknown/avoid precedence and unverified portions (mock only)');
+
+
+// RC-01 M05 regression: synthetic merge must not destroy the existing recovery slot
+// when the primary state write is denied. This test never reads real user backups.
+const m05Env=makeEnv();
+const m05PrimaryBefore=data.get(syntheticKey);
+const m05RecoveryBefore=data.get(actualRecoveryKey);
+const m05OldRecovery='{"fixture":"previous-recovery-slot"}';
+const m05Legacy={days:{'2026-11-26':{foodEntries:[{id:'m05-synthetic',name:'اختبار اصطناعي',meal:'breakfast',amount:1,kcalPerUnit:100}]}}};
+data.set(actualRecoveryKey,m05OldRecovery);
+m05Env.els.get('masariBackupConfirm').checked=true;
+m05Env.ctx.__test.prepareMasariForTest(m05Legacy);
+const m05StateBefore=JSON.stringify(m05Env.ctx.__test.getState());
+const m05SetItem=storage.setItem;
+let m05PrimaryDenied=0;
+storage.setItem=(k,v)=>{
+ if(k===syntheticKey){m05PrimaryDenied++;throw Error('synthetic primary write denied')}
+ return m05SetItem(k,v);
+};
+try{
+ m05Env.ctx.__test.masariConfirmMerge();
+ assert(m05PrimaryDenied>0,'fixture must exercise denied primary write');
+ assert.strictEqual(data.get(syntheticKey),m05PrimaryBefore,'denied merge preserves primary persisted bytes');
+ assert.strictEqual(data.get(actualRecoveryKey),m05OldRecovery,'denied merge restores previous recovery bytes');
+ assert.strictEqual(JSON.stringify(m05Env.ctx.__test.getState()),m05StateBefore,'denied merge rolls back in-memory state');
+}finally{
+ storage.setItem=m05SetItem;
+ if(m05RecoveryBefore===undefined)data.delete(actualRecoveryKey);else data.set(actualRecoveryKey,m05RecoveryBefore);
+}
+console.log('PASS: M05 denied primary write preserves previous recovery slot and in-memory state (synthetic mock)');
