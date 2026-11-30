@@ -203,7 +203,7 @@ const m05RecoveryBefore=data.get(actualRecoveryKey);
 const m05OldRecovery='{"fixture":"previous-recovery-slot"}';
 const m05Legacy={days:{'2026-11-26':{foodEntries:[{id:'m05-synthetic',name:'اختبار اصطناعي',meal:'breakfast',amount:1,kcalPerUnit:100}]}}};
 data.set(actualRecoveryKey,m05OldRecovery);
-m05Env.els.get('masariBackupConfirm').checked=true;
+m05Env.ctx.document.getElementById('masariBackupConfirm').checked=true;
 m05Env.ctx.__test.prepareMasariForTest(m05Legacy);
 const m05StateBefore=JSON.stringify(m05Env.ctx.__test.getState());
 const m05SetItem=storage.setItem;
