@@ -14,9 +14,9 @@
  {id:'LIB-004',name:'الوقوف قدمًا أمام قدم مع سند',english:'Tandem stance with support',category:'balance',muscles:['مثبتات الكاحل والورك'],equipment:['سطح ثابت للسند'],level:'beginner',how:'قفي قرب سطح ثابت، ضعي قدمًا أمام الأخرى على خط واحد تقريبًا، واستعيني بالسند للمحافظة على توازنك.',mistakes:['الابتعاد عن السند','إغلاق العينين'],caution:'تجنبيه عند عدم الاتزان أو الدوخة دون إشراف مناسب؛ أوقفيه عند فقدان الثبات.',source:balance}
  ];
  const movements=Object.freeze(records.map(m=>Object.freeze({...m,review:'reference-only',sourceStatus:'needs-item-review',addedOn:'2026-12-01',video:null,muscles:Object.freeze(m.muscles),equipment:Object.freeze(m.equipment),mistakes:Object.freeze(m.mistakes)})));
- function search({query='',category='',equipment=''}={}){
+ function search({query='',category='',equipment='',level=''}={}){
   const q=String(query).trim().toLocaleLowerCase();
-  return movements.filter(m=>(!category||m.category===category)&&(!equipment||m.equipment.includes(equipment))&&(!q||[m.name,m.english,...m.muscles].join(' ').toLocaleLowerCase().includes(q))).map(m=>({...m,muscles:[...m.muscles],equipment:[...m.equipment],mistakes:[...m.mistakes]}));
+  return movements.filter(m=>(!category||m.category===category)&&(!equipment||m.equipment.includes(equipment))&&(!level||m.level===level)&&(!q||[m.name,m.english,...m.muscles].join(' ').toLocaleLowerCase().includes(q))).map(m=>({...m,muscles:[...m.muscles],equipment:[...m.equipment],mistakes:[...m.mistakes]}));
  }
  function get(id){return search().find(m=>m.id===id)||null;}
  return Object.freeze({movements,search,get});
