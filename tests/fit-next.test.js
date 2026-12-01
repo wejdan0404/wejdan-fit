@@ -125,3 +125,12 @@ console.log('PASS: malformed present fields rejected; absent legacy fields migra
  assert(source.includes('state.settings.calorieVisibility===false'),'privacy mode retained');
  console.log('meal timeline tests passed');
 }
+
+{
+ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+ const app=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
+ for(const token of ['id="mealSearch"','id="mealSlot"','function applyMealFilter()','data-meal-row','data-meal-name','data-meal-slot',"if(view==='food')applyMealFilter()","if(e.target.id==='mealSearch')","if(e.target.id==='mealSlot')"])assert(app.includes(token),'missing meal filter integration: '+token);
+ assert(app.includes('row.hidden=!matches'),'filter only hides DOM rows, not records');
+ assert(!app.includes('state.meals=state.meals.filter('),'filter must never rewrite meal history');
+ console.log('meal search/slot filter integration contract passed');
+}
