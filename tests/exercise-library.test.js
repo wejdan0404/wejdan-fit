@@ -11,6 +11,10 @@ for(const m of lib.movements){
  assert.match(m.source,/^https:\/\/www\.nhs\.uk\//);
 }
 assert.equal(lib.search({category:'balance'}).length,1);
+assert.equal(lib.search({level:'beginner'}).length,4);
+assert.equal(lib.search({level:'advanced'}).length,0);
+assert.equal(lib.search({level:'beginner',category:'balance'}).length,1);
+assert.equal(lib.search({level:'advanced',category:'balance'}).length,0);
 assert.equal(lib.search({query:'knee'}).length,1);
 assert.equal(lib.search({equipment:'كرسي ثابت'}).length,3);
 assert.equal(lib.get('LIB-999'),null);
