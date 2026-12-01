@@ -162,6 +162,23 @@
         "V7-027",
         "V7-029"
       ]
+    },
+    {
+      "id": "SMART-NUT-001",
+      "title": "Daily nutrition goals and balance",
+      "status": "IN_PROGRESS",
+      "priority": "P0",
+      "source": "Owner 2026-12-01",
+      "dependencies": [],
+      "acceptance": [
+        "Full CI",
+        "Browser goal save/reload",
+        "React build integration"
+      ],
+      "nextActions": [
+        "Verify exact CI",
+        "Complete React first slice"
+      ]
     }
   ],
   "nativeGoalChaining": {

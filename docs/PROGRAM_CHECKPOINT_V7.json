@@ -1,9 +1,9 @@
 {
   "version": "V7.0",
   "date": "2026-11-28",
-  "runId": "scheduled-library-visible-filter-controls",
+  "runId": "manual-smart-nutrition-first-slice",
   "scheduledRunsConsumed": 12,
-  "headExamined": "5f2a465c9b584078bd39a701069bb869f997bee3",
+  "headExamined": "afce3b4ab26602faed20d8c5f7d8d131b555d3e1",
   "latestImplementationCommit": "abb076e2f9a79246ebc60a4d6a66c386066792c2",
   "phase": "RC-01 NO-GO; visible exercise library filter reset and category badges",
   "completedIds": [
@@ -285,6 +285,11 @@
       "status": "LOCAL_SIMULATED_PASS",
       "command": "node --check sw.js && node tests/offline-fallback.test.js",
       "scope": "Node VM synthetic offline route and cache boundary; full CI pending; no Safari/iPhone"
+    },
+    "smartNutritionManual": {
+      "baseSha": "afce3b4ab26602faed20d8c5f7d8d131b555d3e1",
+      "scope": "Isolated actual JS domain tests and syntax/HTML rendering, no browser or React build",
+      "status": "PASS_LOCAL_ISOLATE_CI_PENDING"
     }
   },
   "tasks": [
@@ -3235,7 +3240,18 @@
       "acceptance": "Evidence-based autonomy choices and limits; no efficacy claim",
       "reason": "Behavioral design research lane"
     },
-    "Verify static asset allowlist and offline fallback on real iPhone Safari/Home Screen; CI on exact SHA before release"
+    "Verify static asset allowlist and offline fallback on real iPhone Safari/Home Screen; CI on exact SHA before release",
+    {
+      "id": "SMART-NUT-001",
+      "priority": "P0",
+      "action": "Verify full CI and browser persistence; integrate React build and weight-based protein calculation; retain legacy and daily snapshots",
+      "files": [
+        "app.js",
+        "fit-next.js",
+        "tests/fit-next.test.js"
+      ],
+      "acceptance": "Exact CI green, real interaction and persistence; no production deployment"
+    }
   ],
   "backlog": [
     {
@@ -3253,6 +3269,14 @@
       "id": "V7-002-M05-RECOVERY-ATOMICITY",
       "source": "Synthetic VM reproduction in docs/STORAGE_MUTATION_AUDIT_V7_AR.md",
       "decision": "No app fix during bounded audit; route acceptance to existing task 29 after design/dependency gate"
+    },
+    {
+      "id": "SMART-NUT-001",
+      "status": "PARTIAL",
+      "scope": "Manual daily goal editor with fixed protein/fat, automatic carbohydrate and optional fiber; per-date snapshot, linked food balance",
+      "acceptance": "UI integration, save/reload, full CI, React migration and weight-based protein/fat mode pending",
+      "source": "Owner instructions 2026-12-01",
+      "next": "Verify exact CI, exercise full UI save/reload on browser; add React build with pinned deps when possible"
     }
   ],
   "decisionLog": [

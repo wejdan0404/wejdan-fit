@@ -43,8 +43,31 @@
     for(const x of Object.keys(d.recoveryModes))if(!validDate(x)||!['normal','gentle','rest'].includes(d.recoveryModes[x]))throw new Error('وضع تعافٍ غير صالح');
     if(d.settings.medicalNotes!=null && (typeof d.settings.medicalNotes!=='string'||d.settings.medicalNotes.length>2000))throw new Error('تعليمات طبية غير صالحة');
     if(d.settings.avoidExercises.some(x=>typeof x!=='string'||!/^([AB]\d\d|EX\d+)$/.test(x)))throw new Error('حركة مقيدة غير صالحة');
+    if(d.nutritionGoals!==undefined){if(!plain(d.nutritionGoals)||Object.keys(d.nutritionGoals).length>5000)throw Error('Invalid daily goals');for(const [date,goal] of Object.entries(d.nutritionGoals)){if(!validDate(date)||!plain(goal))throw Error('Invalid goal date');const checked=nutritionGoal(goal);if(Object.keys(checked).some(k=>checked[k]!==goal[k]))throw Error('Invalid goal snapshot');}}
+    if(d.meals.some(m=>m.fiber!=null&&!finite(m.fiber,0,100)))throw Error('Invalid meal fiber');
     for(const [date,value] of Object.entries(d.reflections))if(!validDate(date)||!plain(value)||typeof value.text!=='string'||value.text.length>1200)throw new Error('مراجعة أسبوعية غير صالحة');
     return d;
+  }
+
+  // User-selected daily targets; never prescribe a deficit or infer a medical target.
+  function nutritionGoal(input){
+    if(!plain(input)||!finite(input.cal,1200,4500)||!finite(input.protein,1,300)||!finite(input.fat,1,300))throw Error('Invalid goal inputs');
+    const cal=Number(input.cal),protein=round(Number(input.protein)),fat=round(Number(input.fat));
+    const remaining=cal-protein*4-fat*9;
+    if(remaining<0||remaining/4>600)throw Error('Incompatible macro targets');
+    const fiberMode=input.fiberMode;
+    if(!['manual','density'].includes(fiberMode)||fiberMode==='manual'&&!finite(input.fiber,0,100))throw Error('Invalid fiber target');
+    return {cal,protein,fat,carbs:round(remaining/4),fiberMode,fiber:fiberMode==='density'?round(cal*14/1000):round(Number(input.fiber))};
+  }
+  function nutrientBalance(meals,goal){
+    const rows=Array.isArray(meals)?meals:[],keys=['cal','protein','carbs','fat','fiber'];
+    return Object.fromEntries(keys.map(k=>{
+      const known=rows.filter(m=>finite(m?.[k],0,k==='cal'?4000:k==='carbs'?600:k==='fiber'?100:300));
+      const consumed=round(known.reduce((a,m)=>a+Number(m[k]),0));
+      const complete=known.length===rows.length;
+      const target=goal?.[k]==null?null:Number(goal[k]);
+      return [k,{consumed,complete,target,remaining:complete&&target!==null?round(target-consumed):null}];
+    }));
   }
   function previewBackup(input) {
     const data=validateState(plain(input?.data)?input.data:input);
@@ -97,5 +120,5 @@
   function macrosEnergy(meal){if(!['protein','carbs','fat'].every(k=>finite(meal?.[k],0,1000)))return {status:'insufficient'};const value=4*Number(meal.protein)+4*Number(meal.carbs)+9*Number(meal.fat);const labelled=finite(meal.cal,0,10000)?Number(meal.cal):null;return {status:'estimate',fromMacros:round(value),labelled,delta:labelled===null?null:round(value-labelled)};}
   function shoppingList(items){const lines=[];for(const x of items||[]){const name=String(x?.name||'').trim().slice(0,120);if(name)lines.push({id:String(x.id||''),name,done:!!x.done});}return lines;}
   function trainingGuard(settings,checkin,exerciseId,core){const restricted=Array.isArray(settings?.avoidExercises)&&settings.avoidExercises.includes(exerciseId);const symptom=core.safetyCheck(checkin);return {restricted,paused:restricted||symptom.pause,reason:restricted?'هذه الحركة في قائمة الحركات المقيّدة حسب تعليماتك؛ راجعي الطبيبة قبل إضافتها للخطة':symptom.reason};}
-  return {SCHEMA_VERSION,migrateState,validateState,previewBackup,weekDates,nutritionStats,weightTrend,strengthHistory,modeForDay,dayOverview,reviewAllergens,recipePortion,macrosEnergy,shoppingList,trainingGuard,validDate};
+  return {nutritionGoal,nutrientBalance,SCHEMA_VERSION,migrateState,validateState,previewBackup,weekDates,nutritionStats,weightTrend,strengthHistory,modeForDay,dayOverview,reviewAllergens,recipePortion,macrosEnergy,shoppingList,trainingGuard,validDate};
 });

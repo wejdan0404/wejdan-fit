@@ -43,3 +43,27 @@ for(const bad of [{meals:{}},{weights:'synthetic-corrupt'},{shopping:{}},{workou
 const legacy=NEXT.validateState({settings:{},weights:[],meals:[]});
 assert.deepEqual(legacy.shopping,[]);assert.deepEqual(legacy.workouts,{});
 console.log('PASS: malformed present fields rejected; absent legacy fields migrated');
+
+
+// Smart nutrition daily targets: synthetic fixtures only.
+{
+ const n=require('../fit-next.js');
+ const g=n.nutritionGoal({cal:2000,protein:100,fat:60,fiberMode:'density'});
+ const changed=n.nutritionGoal({cal:2200,protein:100,fat:60,fiberMode:'density'});
+ const ok=(condition,label)=>{if(!condition)throw Error(label)};
+ ok(g.protein===changed.protein&&g.carbs===265&&changed.carbs===315,'fixed protein and carb recomputation');
+ ok(g.fiber===28&&changed.fiber===30.8,'fiber density');
+ ok(n.nutritionGoal({cal:2000,protein:100,fat:60,fiberMode:'manual',fiber:20}).fiber===20,'manual fiber');
+ const meals=[{date:'2026-01-01',cal:500,protein:25,carbs:60,fat:15,fiber:8},{date:'2026-01-01',cal:100,protein:0,carbs:10,fat:0}];
+ const b=n.nutrientBalance(meals,g);
+ ok(b.cal.remaining===1400&&b.protein.remaining===75&&b.fiber.consumed===8&&b.fiber.remaining===null,'partial fiber stays unknown');
+ ok(n.nutrientBalance([],g).fiber.remaining===28,'empty day has no consumption');
+ ok(n.nutrientBalance([{cal:2100,protein:0,carbs:0,fat:0,fiber:0}],g).cal.remaining===-100,'signed difference');
+ for(const invalid of [{cal:2000,protein:300,fat:300,fiberMode:'density'},{cal:0,protein:100,fat:60,fiberMode:'density'},{cal:2000,protein:100,fat:60,fiberMode:'manual',fiber:''}]){
+  let rejected=false;try{n.nutritionGoal(invalid)}catch(e){rejected=true}ok(rejected,'invalid inputs rejected');
+ }
+ const state=n.validateState({meals,nutritionGoals:{'2026-01-01':g}});
+ ok(state.nutritionGoals['2026-01-01'].protein===100&&state.meals[1].fiber===undefined,'snapshot persisted, old missing fiber preserved');
+ let rejected=false;try{n.validateState({nutritionGoals:{'2026-01-01':{...g,carbs:1}}})}catch(e){rejected=true}ok(rejected,'corrupt snapshot rejected');
+ console.log('smart nutrition goal tests passed');
+}

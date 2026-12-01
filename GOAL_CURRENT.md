@@ -194,3 +194,7 @@ V7-008 ما زال IN_PROGRESS/PARTIAL لأن أدلة المصادر المطل
 
 ### 2026-12-01 — تحسين مرئي لمكتبة التمارين
 أضيف زر مسح الفلاتر وتصنيفات مرئية على بطاقات مكتبة التمارين المستقلة، مع اختبار اصطناعي لوجود عناصر التحكم. لا تتغير خطط A/B ولا السجلات. التحقق من CI والجهاز الفعلي ما زال بوابة مستقلة.
+
+
+## 2026-12-01 — SMART-NUT-001 manual start
+First working vanilla-JS slice: food-page daily nutrition goal editor, fixed protein/fat, approximate computed carbohydrates and optional fiber density/manual, date-specific snapshot and logged/remaining values; fiber input for meals, unknown remains unknown. Domain fixtures and rendered HTML verified in isolated JavaScript; full CI pending. React npm resolution blocked (EAI_AGAIN), no React implementation claimed. Next: exact-SHA CI, browser save/reload and React build with verified dependencies. No production or personal data.
