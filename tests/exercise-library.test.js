@@ -31,7 +31,7 @@ assert.equal(lib.search({query:'مد الركبة',category:'balance'}).length,0
 for(const item of lib.movements){
  assert(Object.isFrozen(item));
  for(const field of ['muscles','equipment','mistakes'])assert(Object.isFrozen(item[field]));
- assert.match(item.id,/^LIB-\\d{3,}$/);
+ assert.match(item.id,/^LIB-\d{3,}$/);
  assert(item.caution.trim().length>0);
 }
 assert.equal(new Set(lib.movements.map(m=>m.english.trim().toLowerCase())).size,lib.movements.length);

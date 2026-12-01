@@ -17,8 +17,8 @@
  const ids=new Set(), names=new Set();
  for(const m of records){
   const nameKey=m.english.trim().toLowerCase();
-  if(!/^LIB-\\d{3,}$/.test(m.id)||ids.has(m.id)||names.has(nameKey))throw Error('Invalid or duplicate library movement: '+m.id);
-  if(!m.name||!m.english||!m.how||!m.caution||!m.muscles?.length||!m.equipment?.length||!m.mistakes?.length||!/^https:\\/\\/www\\.nhs\\.uk\\//.test(m.source))throw Error('Incomplete or untrusted library movement: '+m.id);
+  if(!/^LIB-\d{3,}$/.test(m.id)||ids.has(m.id)||names.has(nameKey))throw Error('Invalid or duplicate library movement: '+m.id);
+  if(!m.name||!m.english||!m.how||!m.caution||!m.muscles?.length||!m.equipment?.length||!m.mistakes?.length||!/^https:\/\/www\.nhs\.uk\//.test(m.source))throw Error('Incomplete or untrusted library movement: '+m.id);
   ids.add(m.id);names.add(nameKey);
  }
  const movements=Object.freeze(records.map(m=>Object.freeze({...m,review:'reference-only',sourceStatus:'needs-item-review',addedOn:'2026-12-01',video:null,muscles:Object.freeze(m.muscles),equipment:Object.freeze(m.equipment),mistakes:Object.freeze(m.mistakes)})));
