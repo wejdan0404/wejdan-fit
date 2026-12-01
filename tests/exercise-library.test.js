@@ -1,0 +1,20 @@
+'use strict';
+const assert=require('node:assert/strict');
+const lib=require('../exercise-library.js');
+assert.equal(lib.movements.length,4);
+assert.equal(new Set(lib.movements.map(m=>m.id)).size,4);
+for(const m of lib.movements){
+ for(const k of ['id','name','english','category','muscles','equipment','level','how','mistakes','caution','source','addedOn'])assert(m[k],m.id+' missing '+k);
+ assert.equal(m.review,'reference-only');
+ assert.equal(m.sourceStatus,'needs-item-review');
+ assert.equal(m.video,null);
+ assert.match(m.source,/^https:\/\/www\.nhs\.uk\//);
+}
+assert.equal(lib.search({category:'balance'}).length,1);
+assert.equal(lib.search({query:'knee'}).length,1);
+assert.equal(lib.search({equipment:'كرسي ثابت'}).length,3);
+assert.equal(lib.get('LIB-999'),null);
+const found=lib.search({query:'مد الركبة'});found[0].muscles.push('mutation');
+assert.equal(lib.get('LIB-001').muscles.includes('mutation'),false);
+assert.equal(Object.keys(lib).includes('activate'),false);
+console.log('PASS: reference-only library, filtering, uniqueness, no automatic activation');
