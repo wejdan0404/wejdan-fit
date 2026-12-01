@@ -202,3 +202,7 @@ First working vanilla-JS slice: food-page daily nutrition goal editor, fixed pro
 
 ## 2026-12-01 — SMART-NUT-002
 Added selectable reference-weight × factor protein and fat-percentage modes to daily nutrition goals, with backwards-compatible fixed-gram snapshots. Synthetic domain tests and JS syntax pass; full CI and browser persistence pending. React remains pending until reproducible build is available.
+
+
+## 2026-12-01 — PLUS-NUT-001
+Added logged protein/fiber source attribution in food page, distinguishing missing from zero and hiding when calorie indicators are disabled. Synthetic function fixtures and JS syntax passed in isolation. Exact-SHA CI and browser preview pending; no React claimed, no main/production change.

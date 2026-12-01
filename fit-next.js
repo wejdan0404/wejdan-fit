@@ -70,6 +70,21 @@
     if(fatMode==='percent')goal.fatPercent=Number(input.fatPercent);
     return goal;
   }
+
+  function nutrientSources(meals,key){
+    if(!['cal','protein','carbs','fat','fiber'].includes(key))throw Error('Unknown nutrient');
+    const rows=Array.isArray(meals)?meals:[];
+    const known=[],unknown=[];
+    for(const m of rows){
+      if(!plain(m))continue;
+      const entry={id:String(m.id??''),name:String(m.name??'').slice(0,100),amount:null};
+      if(finite(m[key],0,key==='cal'?4000:key==='carbs'?600:key==='fiber'?100:300)){
+        entry.amount=Number(m[key]);known.push(entry);
+      }else unknown.push(entry);
+    }
+    known.sort((a,b)=>b.amount-a.amount||a.name.localeCompare(b.name));
+    return {known,unknown,complete:unknown.length===0,total:round(known.reduce((sum,m)=>sum+m.amount,0))};
+  }
   function nutrientBalance(meals,goal){
     const rows=Array.isArray(meals)?meals:[],keys=['cal','protein','carbs','fat','fiber'];
     return Object.fromEntries(keys.map(k=>{
@@ -131,5 +146,5 @@
   function macrosEnergy(meal){if(!['protein','carbs','fat'].every(k=>finite(meal?.[k],0,1000)))return {status:'insufficient'};const value=4*Number(meal.protein)+4*Number(meal.carbs)+9*Number(meal.fat);const labelled=finite(meal.cal,0,10000)?Number(meal.cal):null;return {status:'estimate',fromMacros:round(value),labelled,delta:labelled===null?null:round(value-labelled)};}
   function shoppingList(items){const lines=[];for(const x of items||[]){const name=String(x?.name||'').trim().slice(0,120);if(name)lines.push({id:String(x.id||''),name,done:!!x.done});}return lines;}
   function trainingGuard(settings,checkin,exerciseId,core){const restricted=Array.isArray(settings?.avoidExercises)&&settings.avoidExercises.includes(exerciseId);const symptom=core.safetyCheck(checkin);return {restricted,paused:restricted||symptom.pause,reason:restricted?'هذه الحركة في قائمة الحركات المقيّدة حسب تعليماتك؛ راجعي الطبيبة قبل إضافتها للخطة':symptom.reason};}
-  return {nutritionGoal,nutrientBalance,SCHEMA_VERSION,migrateState,validateState,previewBackup,weekDates,nutritionStats,weightTrend,strengthHistory,modeForDay,dayOverview,reviewAllergens,recipePortion,macrosEnergy,shoppingList,trainingGuard,validDate};
+  return {nutritionGoal,nutrientBalance,nutrientSources,SCHEMA_VERSION,migrateState,validateState,previewBackup,weekDates,nutritionStats,weightTrend,strengthHistory,modeForDay,dayOverview,reviewAllergens,recipePortion,macrosEnergy,shoppingList,trainingGuard,validDate};
 });

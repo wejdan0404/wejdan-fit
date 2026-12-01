@@ -1,11 +1,11 @@
 {
   "version": "V7.0",
   "date": "2026-11-28",
-  "runId": "scheduled-home-nutrition-summary-2026-12-01",
+  "runId": "scheduled-nutrient-sources-2026-12-01",
   "scheduledRunsConsumed": 12,
-  "headExamined": "3d11b678d7a2594164aaa1c84daf97892d4aaa31",
+  "headExamined": "767306eebe047d2211790f9b32aaa07cd30f3525",
   "latestImplementationCommit": "abb076e2f9a79246ebc60a4d6a66c386066792c2",
-  "phase": "RC-01 NO-GO; nutrition goal summary now reachable from home, exact-SHA CI pending",
+  "phase": "RC-01 NO-GO; nutrient source attribution implementation awaiting exact-SHA CI",
   "completedIds": [
     "V7-001",
     "V7-002",
@@ -3294,6 +3294,13 @@
       "scope": "Protein from reference weight and factor; fat percentage, saved daily modes and live preview",
       "acceptance": "JS domain synthetic tests pass; CI/browser/React pending",
       "source": "Owner instructions 2026-12-01"
+    },
+    {
+      "id": "PLUS-NUT-001",
+      "status": "IMPLEMENTED_CI_PENDING",
+      "scope": "Daily logged nutrient source attribution for protein and fiber; sorted known contributions, missing values clearly marked; privacy visibility respected",
+      "acceptance": "Exact SHA CI, browser interaction, preview deployment still pending",
+      "source": "SMART PLUS 2026-12-01"
     }
   ],
   "decisionLog": [

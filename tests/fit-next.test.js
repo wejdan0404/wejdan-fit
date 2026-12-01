@@ -94,3 +94,17 @@ console.log('PASS: malformed present fields rejected; absent legacy fields migra
  assert(source.includes("goalSummary({cal:tw.cal,protein:tw.p,carbs:tw.c,fat:tw.f,fiber:state.nutritionGoals?.[date]?.fiber??null})"),'home summary uses daily goal and actual meal balance');
  console.log('home nutrition summary integration contract passed');
 }
+
+{
+ const n=require('../fit-next.js');
+ const meals=[{id:'a',name:'وجبة أ',protein:20,fiber:null},{id:'b',name:'وجبة ب',protein:0,fiber:5},{id:'c',name:'وجبة ج',protein:null,fiber:2}];
+ const protein=n.nutrientSources(meals,'protein'),fiber=n.nutrientSources(meals,'fiber');
+ assert(protein.total===20&&protein.known.length===2&&protein.known[1].amount===0,'zero is a known nutrient amount');
+ assert(!protein.complete&&protein.unknown.length===1,'missing protein is unknown');
+ assert(fiber.total===7&&fiber.known[0].amount===5&&!fiber.complete,'fiber sources sorted and partial');
+ assert(n.nutrientSources([],'protein').complete,'empty log is complete');
+ let invalid=false;try{n.nutrientSources(meals,'unknown')}catch(e){invalid=true}assert(invalid,'reject unsupported nutrient');
+ const source=require('fs').readFileSync(require('path').join(__dirname,'..','app.js'),'utf8');
+ assert(source.includes('nutrientSourcesCard()')&&source.includes('مصادر المغذيات في وجباتك'),'nutrient sources UI linked to food page');
+ console.log('nutrient sources tests passed');
+}
