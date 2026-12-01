@@ -1,11 +1,11 @@
 {
   "version": "V7.0",
   "date": "2026-11-28",
-  "runId": "scheduled-10-library-catalog-guards",
-  "scheduledRunsConsumed": 10,
-  "headExamined": "f316716f5f52aac9d9ee319d4d9e9ab0a4606cad",
+  "runId": "scheduled-11-pwa-navigation-fallback",
+  "scheduledRunsConsumed": 11,
+  "headExamined": "872f0fc30d3a07a391d43c37941a65cd9d21a450",
   "latestImplementationCommit": "abb076e2f9a79246ebc60a4d6a66c386066792c2",
-  "phase": "RC-01 NO-GO; fail-closed exercise catalog validation and immutable reference tests",
+  "phase": "RC-01 NO-GO; scoped offline navigation fallback for entry routes",
   "completedIds": [
     "V7-001",
     "V7-002",
@@ -53,7 +53,9 @@
     "tests/pwa-preflight.test.js",
     "tests/regression.js",
     "exercise-library.js",
-    "tests/exercise-library.test.js"
+    "tests/exercise-library.test.js",
+    "tests/offline-fallback.test.js",
+    "sw.js"
   ],
   "tests": {
     "baseline": {
@@ -3227,7 +3229,7 @@
       "acceptance": "Evidence-based autonomy choices and limits; no efficacy claim",
       "reason": "Behavioral design research lane"
     },
-    "Validate exact-SHA CI for Arabic search normalization; audit M05 partial-write and PWA update; review sources before expanding library"
+    "Verify offline navigation fallback in Safari/Home Screen on a real iPhone; confirm library offline and unknown routes fail closed"
   ],
   "backlog": [
     {
