@@ -8,6 +8,7 @@ for(const m of lib.movements){
  assert.equal(m.review,'reference-only');
  assert.equal(m.sourceStatus,'needs-item-review');
  assert.equal(m.video,null);
+ assert.equal(m.sourceVerifiedOn,null); // No unverified source may be labeled verified.
  assert.match(m.source,/^https:\/\/www\.nhs\.uk\//);
 }
 assert.equal(lib.search({category:'balance'}).length,1);
@@ -35,8 +36,15 @@ for(const item of lib.movements){
  assert(item.caution.trim().length>0);
 }
 assert.equal(new Set(lib.movements.map(m=>m.english.trim().toLowerCase())).size,lib.movements.length);
+const arabicKey=s=>s.normalize('NFKC').replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
+assert.equal(new Set(lib.movements.map(m=>arabicKey(m.name))).size,lib.movements.length);
 assert.equal(lib.search({query:'does-not-exist'}).length,0);
 const edited=lib.get('LIB-001');edited.name='changed';edited.mistakes.push('fake');
 assert.equal(lib.get('LIB-001').name,'مد الركبة جلوسًا');
 assert.equal(lib.get('LIB-001').mistakes.includes('fake'),false);
+// Synthetic duplicate Arabic identity must fail closed even with a different ID and English name.
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const source=fs.readFileSync(path.join(__dirname,'../exercise-library.js'),'utf8');
+const duplicate=source.replace("{id:'LIB-004',name:'الوقوف", "{id:'LIB-004',name:'مَدّ الركبه جلوسا',english:'Another unique movement',originalName:'الوقوف");
+assert.throws(()=>vm.runInNewContext(duplicate,{module:{exports:{}}}),/duplicate library movement/);
 console.log('PASS: reference-only library, filtering, uniqueness, no automatic activation');

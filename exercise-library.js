@@ -14,14 +14,15 @@
  {id:'LIB-004',name:'الوقوف قدمًا أمام قدم مع سند',english:'Tandem stance with support',category:'balance',muscles:['مثبتات الكاحل والورك'],equipment:['سطح ثابت للسند'],level:'beginner',how:'قفي قرب سطح ثابت، ضعي قدمًا أمام الأخرى على خط واحد تقريبًا، واستعيني بالسند للمحافظة على توازنك.',mistakes:['الابتعاد عن السند','إغلاق العينين'],caution:'تجنبيه عند عدم الاتزان أو الدوخة دون إشراف مناسب؛ أوقفيه عند فقدان الثبات.',source:balance}
  ];
  // Fail closed if future catalog additions contain duplicate identities or incomplete safety metadata.
- const ids=new Set(), names=new Set();
+ const ids=new Set(), names=new Set(), arabicNames=new Set();
+ const normalizeArabic=value=>String(value).normalize('NFKC').replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
  for(const m of records){
-  const nameKey=m.english.trim().toLowerCase();
-  if(!/^LIB-\d{3,}$/.test(m.id)||ids.has(m.id)||names.has(nameKey))throw Error('Invalid or duplicate library movement: '+m.id);
+  const nameKey=m.english.trim().toLowerCase(), arabicKey=normalizeArabic(m.name);
+  if(!/^LIB-\d{3,}$/.test(m.id)||ids.has(m.id)||names.has(nameKey)||arabicNames.has(arabicKey))throw Error('Invalid or duplicate library movement: '+m.id);
   if(!m.name||!m.english||!m.how||!m.caution||!m.muscles?.length||!m.equipment?.length||!m.mistakes?.length||!/^https:\/\/www\.nhs\.uk\//.test(m.source))throw Error('Incomplete or untrusted library movement: '+m.id);
-  ids.add(m.id);names.add(nameKey);
+  ids.add(m.id);names.add(nameKey);arabicNames.add(arabicKey);
  }
- const movements=Object.freeze(records.map(m=>Object.freeze({...m,review:'reference-only',sourceStatus:'needs-item-review',addedOn:'2026-12-01',video:null,muscles:Object.freeze(m.muscles),equipment:Object.freeze(m.equipment),mistakes:Object.freeze(m.mistakes)})));
+ const movements=Object.freeze(records.map(m=>Object.freeze({...m,review:'reference-only',sourceStatus:'needs-item-review',sourceVerifiedOn:null,addedOn:'2026-12-01',video:null,muscles:Object.freeze(m.muscles),equipment:Object.freeze(m.equipment),mistakes:Object.freeze(m.mistakes)})));
  function search({query='',category='',equipment='',level=''}={}){
   const normalize=value=>String(value??'').normalize('NFKC').toLocaleLowerCase('ar').replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
   const q=normalize(query);

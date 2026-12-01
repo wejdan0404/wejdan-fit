@@ -1,11 +1,11 @@
 {
   "version": "V7.0",
   "date": "2026-11-28",
-  "runId": "scheduled-pwa-cache-family-isolation",
+  "runId": "scheduled-exercise-library-arabic-identity",
   "scheduledRunsConsumed": 12,
-  "headExamined": "1dfdbed0faf92f56f61802263bd1f7537df069dd",
+  "headExamined": "2c3f0a28d4c822de9ed14d96fd4e5ba73443646e",
   "latestImplementationCommit": "abb076e2f9a79246ebc60a4d6a66c386066792c2",
-  "phase": "RC-01 NO-GO; PWA cache activation scoped to its own cache family",
+  "phase": "RC-01 NO-GO; Arabic exercise-name collision protection",
   "completedIds": [
     "V7-001",
     "V7-002",
@@ -3478,5 +3478,5 @@
     "status": "code-prepared-awaiting-CI",
     "note": "No new exercise, no change to A/B plan, storage or production; external iPhone and source review remain pending."
   },
-  "lastRunNote": "2026-12-01: cache family isolation: keep preview/other app caches during activation; synthetic Node test passed; CI pending. No production publish."
+  "lastRunNote": "2026-12-01: added normalized Arabic name collision guard and synthetic duplicate test; CI pending. Source verification dates remain null until individual review; no new movements or production changes."
 }
