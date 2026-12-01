@@ -1,11 +1,11 @@
 {
   "version": "V7.0",
   "date": "2026-11-28",
-  "runId": "scheduled-pwa-static-allowlist",
-  "scheduledRunsConsumed": 11,
-  "headExamined": "6b651a5da462fc4844df039f1725420c1546be27",
+  "runId": "scheduled-pwa-cache-family-isolation",
+  "scheduledRunsConsumed": 12,
+  "headExamined": "1dfdbed0faf92f56f61802263bd1f7537df069dd",
   "latestImplementationCommit": "abb076e2f9a79246ebc60a4d6a66c386066792c2",
-  "phase": "RC-01 NO-GO; PWA cache restrict to approved static asset paths",
+  "phase": "RC-01 NO-GO; PWA cache activation scoped to its own cache family",
   "completedIds": [
     "V7-001",
     "V7-002",
@@ -3477,5 +3477,6 @@
     "scope": "Duplicate stable IDs/English movement names and required safety/source fields; immutable public records and defensive copies",
     "status": "code-prepared-awaiting-CI",
     "note": "No new exercise, no change to A/B plan, storage or production; external iPhone and source review remain pending."
-  }
+  },
+  "lastRunNote": "2026-12-01: cache family isolation: keep preview/other app caches during activation; synthetic Node test passed; CI pending. No production publish."
 }
