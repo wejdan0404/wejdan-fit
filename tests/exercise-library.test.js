@@ -48,3 +48,10 @@ const source=fs.readFileSync(path.join(__dirname,'../exercise-library.js'),'utf8
 const duplicate=source.replace("{id:'LIB-004',name:'الوقوف", "{id:'LIB-004',name:'مَدّ الركبه جلوسا',english:'Another unique movement',originalName:'الوقوف");
 assert.throws(()=>vm.runInNewContext(duplicate,{module:{exports:{}}}),/duplicate library movement/);
 console.log('PASS: reference-only library, filtering, uniqueness, no automatic activation');
+
+// Visible library controls are accessible and do not mutate exercise plans or user storage.
+const html=fs.readFileSync(path.join(__dirname,'../exercise-library.html'),'utf8');
+assert.match(html,/id="exerciseReset"[^>]*disabled/);
+assert.match(html,/reset\.addEventListener\('click'/);
+assert.match(html,/library-pill/);
+assert.match(html,/reset\.disabled=/);

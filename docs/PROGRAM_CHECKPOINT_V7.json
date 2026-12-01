@@ -1,11 +1,11 @@
 {
   "version": "V7.0",
   "date": "2026-11-28",
-  "runId": "scheduled-exercise-library-arabic-identity",
+  "runId": "scheduled-library-visible-filter-controls",
   "scheduledRunsConsumed": 12,
-  "headExamined": "2c3f0a28d4c822de9ed14d96fd4e5ba73443646e",
+  "headExamined": "5f2a465c9b584078bd39a701069bb869f997bee3",
   "latestImplementationCommit": "abb076e2f9a79246ebc60a4d6a66c386066792c2",
-  "phase": "RC-01 NO-GO; Arabic exercise-name collision protection",
+  "phase": "RC-01 NO-GO; visible exercise library filter reset and category badges",
   "completedIds": [
     "V7-001",
     "V7-002",
@@ -55,7 +55,8 @@
     "exercise-library.js",
     "tests/exercise-library.test.js",
     "tests/offline-fallback.test.js",
-    "sw.js"
+    "sw.js",
+    "exercise-library.html"
   ],
   "tests": {
     "baseline": {
@@ -3478,5 +3479,6 @@
     "status": "code-prepared-awaiting-CI",
     "note": "No new exercise, no change to A/B plan, storage or production; external iPhone and source review remain pending."
   },
-  "lastRunNote": "2026-12-01: added normalized Arabic name collision guard and synthetic duplicate test; CI pending. Source verification dates remain null until individual review; no new movements or production changes."
+  "lastRunNote": "2026-12-01: added normalized Arabic name collision guard and synthetic duplicate test; CI pending. Source verification dates remain null until individual review; no new movements or production changes.",
+  "latestCycleNote": "2026-12-01: added visible filter reset and category badges to standalone reference library; no session, personal storage, or A/B modifications. CI pending at commit creation; iPhone QA remains NO-GO."
 }
