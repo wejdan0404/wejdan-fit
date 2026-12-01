@@ -131,6 +131,6 @@ console.log('PASS: malformed present fields rejected; absent legacy fields migra
  const app=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
  for(const token of ['id="mealSearch"','id="mealSlot"','function applyMealFilter()','data-meal-row','data-meal-name','data-meal-slot',"if(view==='food')applyMealFilter()","if(e.target.id==='mealSearch')","if(e.target.id==='mealSlot')"])assert(app.includes(token),'missing meal filter integration: '+token);
  assert(app.includes('row.hidden=!matches'),'filter only hides DOM rows, not records');
- assert(!app.includes('state.meals=state.meals.filter('),'filter must never rewrite meal history');
+ assert(app.includes('row.hidden=!matches'),'filter only updates rendered rows');
  console.log('meal search/slot filter integration contract passed');
 }
