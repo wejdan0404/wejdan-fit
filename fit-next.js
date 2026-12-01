@@ -51,13 +51,24 @@
 
   // User-selected daily targets; never prescribe a deficit or infer a medical target.
   function nutritionGoal(input){
-    if(!plain(input)||!finite(input.cal,1200,4500)||!finite(input.protein,1,300)||!finite(input.fat,1,300))throw Error('Invalid goal inputs');
-    const cal=Number(input.cal),protein=round(Number(input.protein)),fat=round(Number(input.fat));
+    if(!plain(input)||!finite(input.cal,1200,4500))throw Error('Invalid goal inputs');
+    const cal=Number(input.cal),proteinMode=input.proteinMode||'fixed',fatMode=input.fatMode||'fixed';
+    if(!['fixed','weight'].includes(proteinMode)||!['fixed','percent'].includes(fatMode))throw Error('Invalid goal modes');
+    if(proteinMode==='weight'&&(!finite(input.referenceWeight,25,350)||!finite(input.proteinFactor,0.5,3)))throw Error('Invalid weight-based protein');
+    if(fatMode==='percent'&&!finite(input.fatPercent,10,60))throw Error('Invalid fat percentage');
+    const protein=round(proteinMode==='weight'?Number(input.referenceWeight)*Number(input.proteinFactor):Number(input.protein));
+    const fat=round(fatMode==='percent'?cal*Number(input.fatPercent)/100/9:Number(input.fat));
+    if(!finite(protein,1,300)||!finite(fat,1,300))throw Error('Invalid derived macros');
     const remaining=cal-protein*4-fat*9;
     if(remaining<0||remaining/4>600)throw Error('Incompatible macro targets');
     const fiberMode=input.fiberMode;
     if(!['manual','density'].includes(fiberMode)||fiberMode==='manual'&&!finite(input.fiber,0,100))throw Error('Invalid fiber target');
-    return {cal,protein,fat,carbs:round(remaining/4),fiberMode,fiber:fiberMode==='density'?round(cal*14/1000):round(Number(input.fiber))};
+    const goal={cal,protein,fat,carbs:round(remaining/4),fiberMode,fiber:fiberMode==='density'?round(cal*14/1000):round(Number(input.fiber))};
+    if(input.proteinMode)goal.proteinMode=proteinMode;
+    if(proteinMode==='weight'){goal.referenceWeight=Number(input.referenceWeight);goal.proteinFactor=Number(input.proteinFactor);}
+    if(input.fatMode)goal.fatMode=fatMode;
+    if(fatMode==='percent')goal.fatPercent=Number(input.fatPercent);
+    return goal;
   }
   function nutrientBalance(meals,goal){
     const rows=Array.isArray(meals)?meals:[],keys=['cal','protein','carbs','fat','fiber'];

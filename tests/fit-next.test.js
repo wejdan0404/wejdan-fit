@@ -67,3 +67,21 @@ console.log('PASS: malformed present fields rejected; absent legacy fields migra
  let rejected=false;try{n.validateState({nutritionGoals:{'2026-01-01':{...g,carbs:1}}})}catch(e){rejected=true}ok(rejected,'corrupt snapshot rejected');
  console.log('smart nutrition goal tests passed');
 }
+
+{
+ const n=require('../fit-next.js'), assert=require('assert');
+ const weight=n.nutritionGoal({cal:2200,proteinMode:'weight',referenceWeight:75,proteinFactor:1.2,fatMode:'percent',fatPercent:30,fiberMode:'density'});
+ assert.strictEqual(weight.protein,90);
+ assert.strictEqual(weight.fat,73.3);
+ assert.strictEqual(weight.carbs,295.1);
+ assert.strictEqual(weight.fiber,30.8);
+ const changed=n.nutritionGoal({...weight,cal:2000});
+ assert.strictEqual(changed.protein,90);
+ assert.strictEqual(changed.fat,66.7);
+ const restored=n.validateState({nutritionGoals:{'2026-12-01':weight}});
+ assert.strictEqual(restored.nutritionGoals['2026-12-01'].fatMode,'percent');
+ const legacy=n.nutritionGoal({cal:2000,protein:100,fat:60,fiberMode:'density'});
+ assert.strictEqual(legacy.proteinMode,undefined);
+ for(const bad of [{cal:2000,proteinMode:'weight',referenceWeight:0,proteinFactor:1,fatMode:'fixed',fat:60,fiberMode:'density'},{cal:2000,proteinMode:'weight',referenceWeight:75,proteinFactor:1.2,fatMode:'percent',fatPercent:90,fiberMode:'density'}])assert.throws(()=>n.nutritionGoal(bad));
+ console.log('weight and percentage nutrition modes passed');
+}

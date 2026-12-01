@@ -198,3 +198,7 @@ V7-008 ما زال IN_PROGRESS/PARTIAL لأن أدلة المصادر المطل
 
 ## 2026-12-01 — SMART-NUT-001 manual start
 First working vanilla-JS slice: food-page daily nutrition goal editor, fixed protein/fat, approximate computed carbohydrates and optional fiber density/manual, date-specific snapshot and logged/remaining values; fiber input for meals, unknown remains unknown. Domain fixtures and rendered HTML verified in isolated JavaScript; full CI pending. React npm resolution blocked (EAI_AGAIN), no React implementation claimed. Next: exact-SHA CI, browser save/reload and React build with verified dependencies. No production or personal data.
+
+
+## 2026-12-01 — SMART-NUT-002
+Added selectable reference-weight × factor protein and fat-percentage modes to daily nutrition goals, with backwards-compatible fixed-gram snapshots. Synthetic domain tests and JS syntax pass; full CI and browser persistence pending. React remains pending until reproducible build is available.

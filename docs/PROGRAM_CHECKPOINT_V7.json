@@ -1,9 +1,9 @@
 {
   "version": "V7.0",
   "date": "2026-11-28",
-  "runId": "manual-smart-nutrition-first-slice",
+  "runId": "scheduled-nutrition-weight-fat-modes",
   "scheduledRunsConsumed": 12,
-  "headExamined": "afce3b4ab26602faed20d8c5f7d8d131b555d3e1",
+  "headExamined": "17167a6812c5f321cc91e47e856381c31b227595",
   "latestImplementationCommit": "abb076e2f9a79246ebc60a4d6a66c386066792c2",
   "phase": "RC-01 NO-GO; visible exercise library filter reset and category badges",
   "completedIds": [
@@ -3277,6 +3277,13 @@
       "acceptance": "UI integration, save/reload, full CI, React migration and weight-based protein/fat mode pending",
       "source": "Owner instructions 2026-12-01",
       "next": "Verify exact CI, exercise full UI save/reload on browser; add React build with pinned deps when possible"
+    },
+    {
+      "id": "SMART-NUT-002",
+      "status": "PARTIAL",
+      "scope": "Protein from reference weight and factor; fat percentage, saved daily modes and live preview",
+      "acceptance": "JS domain synthetic tests pass; CI/browser/React pending",
+      "source": "Owner instructions 2026-12-01"
     }
   ],
   "decisionLog": [
