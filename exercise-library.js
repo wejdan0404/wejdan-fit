@@ -1,0 +1,23 @@
+/* WEJDAN FIT: optional reference library; never modifies A/B plans or personal data. */
+(function(root,factory){
+ const api=factory();
+ if(typeof module==='object'&&module.exports)module.exports=api;
+ if(root)root.FIT_EXERCISE_LIBRARY=api;
+})(typeof window!=='undefined'?window:null,function(){
+ 'use strict';
+ const sitting='https://www.nhs.uk/live-well/exercise/sitting-exercises/';
+ const balance='https://www.nhs.uk/live-well/exercise/balance-exercises/';
+ const records=[
+ {id:'LIB-001',name:'مد الركبة جلوسًا',english:'Seated knee extension',category:'strength',muscles:['الفخذ الأمامي'],equipment:['كرسي ثابت'],level:'beginner',how:'اجلسي بثبات والقدمان على الأرض، مدي ركبة واحدة ببطء إلى مدى مريح ثم أعيدي القدم للأرض.',mistakes:['قفل الركبة بعنف','رفع الفخذ عن الكرسي'],caution:'توقفي إذا ظهر ألم حاد أو دوخة أو تنميل.',source:sitting},
+ {id:'LIB-002',name:'رفع مقدمة القدم جلوسًا',english:'Seated toe raises',category:'mobility',muscles:['مقدمة الساق'],equipment:['كرسي ثابت'],level:'beginner',how:'مع بقاء الكعبين على الأرض، ارفعي أصابع القدمين ومقدمتهما بلطف ثم أنزليهما.',mistakes:['رفع الكعبين','الاندفاع بالحركة'],caution:'توقفي عند ألم جديد في الكاحل أو القدم.',source:sitting},
+ {id:'LIB-003',name:'رفع الركبة جلوسًا',english:'Seated marching',category:'mobility',muscles:['مثنيات الورك'],equipment:['كرسي ثابت'],level:'beginner',how:'اجلسي مستقيمة مع سند مريح، ارفعي قدمًا قليلًا عن الأرض ثم أعيديها وبدّلي الجهة.',mistakes:['إرجاع الجذع بقوة','حبس النفس'],caution:'لا تتابعي عند دوخة أو ألم في الورك أو الظهر.',source:sitting},
+ {id:'LIB-004',name:'الوقوف قدمًا أمام قدم مع سند',english:'Tandem stance with support',category:'balance',muscles:['مثبتات الكاحل والورك'],equipment:['سطح ثابت للسند'],level:'beginner',how:'قفي قرب سطح ثابت، ضعي قدمًا أمام الأخرى على خط واحد تقريبًا، واستعيني بالسند للمحافظة على توازنك.',mistakes:['الابتعاد عن السند','إغلاق العينين'],caution:'تجنبيه عند عدم الاتزان أو الدوخة دون إشراف مناسب؛ أوقفيه عند فقدان الثبات.',source:balance}
+ ];
+ const movements=Object.freeze(records.map(m=>Object.freeze({...m,review:'reference-only',sourceStatus:'needs-item-review',addedOn:'2026-12-01',video:null,muscles:Object.freeze(m.muscles),equipment:Object.freeze(m.equipment),mistakes:Object.freeze(m.mistakes)})));
+ function search({query='',category='',equipment=''}={}){
+  const q=String(query).trim().toLocaleLowerCase();
+  return movements.filter(m=>(!category||m.category===category)&&(!equipment||m.equipment.includes(equipment))&&(!q||[m.name,m.english,...m.muscles].join(' ').toLocaleLowerCase().includes(q))).map(m=>({...m,muscles:[...m.muscles],equipment:[...m.equipment],mistakes:[...m.mistakes]}));
+ }
+ function get(id){return search().find(m=>m.id===id)||null;}
+ return Object.freeze({movements,search,get});
+});
