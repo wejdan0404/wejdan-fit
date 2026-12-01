@@ -15,8 +15,9 @@
  ];
  const movements=Object.freeze(records.map(m=>Object.freeze({...m,review:'reference-only',sourceStatus:'needs-item-review',addedOn:'2026-12-01',video:null,muscles:Object.freeze(m.muscles),equipment:Object.freeze(m.equipment),mistakes:Object.freeze(m.mistakes)})));
  function search({query='',category='',equipment='',level=''}={}){
-  const q=String(query).trim().toLocaleLowerCase();
-  return movements.filter(m=>(!category||m.category===category)&&(!equipment||m.equipment.includes(equipment))&&(!level||m.level===level)&&(!q||[m.name,m.english,...m.muscles].join(' ').toLocaleLowerCase().includes(q))).map(m=>({...m,muscles:[...m.muscles],equipment:[...m.equipment],mistakes:[...m.mistakes]}));
+  const normalize=value=>String(value??'').normalize('NFKC').toLocaleLowerCase('ar').replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
+  const q=normalize(query);
+  return movements.filter(m=>(!category||m.category===category)&&(!equipment||m.equipment.includes(equipment))&&(!level||m.level===level)&&(!q||normalize([m.name,m.english,...m.muscles].join(' ')).includes(q))).map(m=>({...m,muscles:[...m.muscles],equipment:[...m.equipment],mistakes:[...m.mistakes]}));
  }
  function get(id){return search().find(m=>m.id===id)||null;}
  return Object.freeze({movements,search,get});

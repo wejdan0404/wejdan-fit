@@ -1,11 +1,11 @@
 {
   "version": "V7.0",
   "date": "2026-11-28",
-  "runId": "scheduled-08-rc-verification",
-  "scheduledRunsConsumed": 9,
-  "headExamined": "abb076e2f9a79246ebc60a4d6a66c386066792c2",
+  "runId": "scheduled-09-library-arabic-search",
+  "scheduledRunsConsumed": 10,
+  "headExamined": "0babf10038e932cb2ba7e1c9f4aa15766940af42",
   "latestImplementationCommit": "abb076e2f9a79246ebc60a4d6a66c386066792c2",
-  "phase": "RC-01 safety patch, V7 gates unchanged",
+  "phase": "RC-01 gates unchanged; exercise library Arabic search normalization",
   "completedIds": [
     "V7-001",
     "V7-002",
@@ -3224,7 +3224,8 @@
       ],
       "acceptance": "Evidence-based autonomy choices and limits; no efficacy claim",
       "reason": "Behavioral design research lane"
-    }
+    },
+    "Validate exact-SHA CI for Arabic search normalization; audit M05 partial-write and PWA update; review sources before expanding library"
   ],
   "backlog": [
     {
@@ -3327,6 +3328,10 @@
       "after": "V7-002 DONE with M05 repair acceptance queued at build gate",
       "reason": "M05 reproduced, while M04/M06 were not reproduced; avoid repeating review and preserve phase gates",
       "decision": "Close bounded M04-M06 audit after classifying synthetic outcomes; route M05 repair to existing backup/restore build task 29"
+    },
+    {
+      "date": "2026-12-01",
+      "decision": "Improve reference-only library Arabic search tolerance for diacritics, alef and ta marbuta without changing A/B or personal records; CI pending."
     }
   ],
   "lastScheduledRun": {

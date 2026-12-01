@@ -166,3 +166,9 @@ V7-008 ما زال IN_PROGRESS/PARTIAL لأن أدلة المصادر المطل
 - Added synthetic regression for denied recovery write, alongside existing denied-primary coverage. No private data used.
 - Isolated function harness exercised three cases; repository-wide CI, iPhone testing and release gate remain pending.
 - Next: inspect exact-SHA CI, then review partial-write/storage-quota edge cases and PWA update behavior. No automatic release.
+
+
+## دورة 1 ديسمبر — بحث مكتبة التمارين
+- تحسين مطابقة البحث العربي مع التشكيل والهمزات والتاء المربوطة والمسافات دون تغيير أي تمرين أو بيانات شخصية.
+- إضافة اختبارات اصطناعية لمطابقة البحث والفلاتر؛ لا تُعد اختبارات CI ناجحة إلا بعد ظهور نتيجة على SHA الجديد.
+- التالي: فحص CI ومراجعة فشل التخزين الجزئي وPWA، ثم توثيق مصادر التمارين الجديدة.
