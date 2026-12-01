@@ -1,11 +1,11 @@
 {
   "version": "V7.0",
   "date": "2026-11-28",
-  "runId": "scheduled-09-library-arabic-search",
+  "runId": "scheduled-10-library-catalog-guards",
   "scheduledRunsConsumed": 10,
-  "headExamined": "0babf10038e932cb2ba7e1c9f4aa15766940af42",
+  "headExamined": "f316716f5f52aac9d9ee319d4d9e9ab0a4606cad",
   "latestImplementationCommit": "abb076e2f9a79246ebc60a4d6a66c386066792c2",
-  "phase": "RC-01 gates unchanged; exercise library Arabic search normalization",
+  "phase": "RC-01 NO-GO; fail-closed exercise catalog validation and immutable reference tests",
   "completedIds": [
     "V7-001",
     "V7-002",
@@ -51,7 +51,9 @@
     "GOAL_QUEUE.json",
     "tests/fit-next.test.js",
     "tests/pwa-preflight.test.js",
-    "tests/regression.js"
+    "tests/regression.js",
+    "exercise-library.js",
+    "tests/exercise-library.test.js"
   ],
   "tests": {
     "baseline": {
@@ -3458,5 +3460,11 @@
     "tested": "synthetic isolated function harness: primary-denied, recovery-denied, success; full repository CI pending",
     "status": "AWAITING_CI",
     "next": "Run full regression on exact SHA; verify iPhone Safari/Home Screen storage and recovery before release"
+  },
+  "libraryGuard": {
+    "date": "2026-12-01",
+    "scope": "Duplicate stable IDs/English movement names and required safety/source fields; immutable public records and defensive copies",
+    "status": "code-prepared-awaiting-CI",
+    "note": "No new exercise, no change to A/B plan, storage or production; external iPhone and source review remain pending."
   }
 }
