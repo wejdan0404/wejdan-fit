@@ -85,3 +85,12 @@ console.log('PASS: malformed present fields rejected; absent legacy fields migra
  for(const bad of [{cal:2000,proteinMode:'weight',referenceWeight:0,proteinFactor:1,fatMode:'fixed',fat:60,fiberMode:'density'},{cal:2000,proteinMode:'weight',referenceWeight:75,proteinFactor:1.2,fatMode:'percent',fatPercent:90,fiberMode:'density'}])assert.throws(()=>n.nutritionGoal(bad));
  console.log('weight and percentage nutrition modes passed');
 }
+
+// SMART-NUT-001 home integration contract (no private fixtures).
+{
+ const fs=require('fs'),assert=require('assert'),source=fs.readFileSync(require('path').join(__dirname,'..','app.js'),'utf8');
+ assert(source.includes('ملخص أهداف التغذية')&&source.includes('data-view="food">عدّلي أهدافك'),'home offers direct editable goal navigation');
+ assert(source.includes("state.settings.calorieVisibility===false?'':"),'home goal summary honors hidden-calorie setting');
+ assert(source.includes("goalSummary({cal:tw.cal,protein:tw.p,carbs:tw.c,fat:tw.f,fiber:state.nutritionGoals?.[date]?.fiber??null})"),'home summary uses daily goal and actual meal balance');
+ console.log('home nutrition summary integration contract passed');
+}

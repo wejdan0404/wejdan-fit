@@ -1,11 +1,11 @@
 {
   "version": "V7.0",
   "date": "2026-11-28",
-  "runId": "scheduled-nutrition-weight-fat-modes",
+  "runId": "scheduled-home-nutrition-summary-2026-12-01",
   "scheduledRunsConsumed": 12,
-  "headExamined": "17167a6812c5f321cc91e47e856381c31b227595",
+  "headExamined": "3d11b678d7a2594164aaa1c84daf97892d4aaa31",
   "latestImplementationCommit": "abb076e2f9a79246ebc60a4d6a66c386066792c2",
-  "phase": "RC-01 NO-GO; visible exercise library filter reset and category badges",
+  "phase": "RC-01 NO-GO; nutrition goal summary now reachable from home, exact-SHA CI pending",
   "completedIds": [
     "V7-001",
     "V7-002",
@@ -3251,6 +3251,16 @@
         "tests/fit-next.test.js"
       ],
       "acceptance": "Exact CI green, real interaction and persistence; no production deployment"
+    },
+    {
+      "id": "SMART-NUT-001-HOME",
+      "priority": "P0",
+      "action": "Run browser synthetic save/reload, verify home-to-food navigation and calorie privacy on iPhone; then gate preview on exact-SHA CI",
+      "files": [
+        "app.js",
+        "tests/fit-next.test.js"
+      ],
+      "acceptance": "Home summary reflects saved daily targets and meals; hidden mode removes entire summary; no data loss"
     }
   ],
   "backlog": [
