@@ -93,7 +93,43 @@ function masariExerciseDetails(id){const r=MASARI.exercises.find(x=>x.id===id);i
 function masariImportSection(){return `<section class="card masari-section" style="margin-top:18px"><div class="card-header"><div><h2>نقل آمن من مساري الصحي</h2><span class="card-sub">اختياري · لا يغيّر سجلاتك الحالية إلا بعد مراجعة وموافقة صريحة</span></div><span class="tag good">حفظ محلي</span></div><p class="muted">الدمج ينقل قياسات الوزن والوجبات المسجلة وإكمال جلسات مساري والمشي والنوم حيث لا يوجد تعارض. يحتفظ بالبيانات الموجودة، ولا يغيّر هدف السعرات أو برنامج A/B أو مفتاح الحفظ القديم.</p><div class="actions-row"><button class="btn secondary" type="button" data-action="export">1. تصدير نسخة WEJDAN FIT الحالية</button><button class="btn outline" type="button" data-action="masari-import-file">2. مراجعة ملف مساري JSON</button><button class="btn outline" type="button" data-action="masari-import-local">فحص مساري من هذا المتصفح</button></div><input id="masariPicker" type="file" accept=".json,application/json" hidden><p class="subtle">لا يستورد ملفات Excel أو تقاريرك الطبية. لا تُرسل ملفات النسخ الاحتياطي إلى GitHub.</p></section>`}
 function masariPickFile(file){if(!file||file.size>5*1024*1024){toast('ملف النسخة الاحتياطية كبير أو غير متاح');return}const reader=new FileReader();reader.onload=()=>masariImportPreview(reader.result);reader.onerror=()=>toast('تعذر قراءة الملف');reader.readAsText(file)}
 function masariImportPreview(raw){try{if(!MASARI_MIGRATION)throw Error('أداة النقل غير محمّلة');const result=MASARI_MIGRATION.migrate(state,raw);masariPendingBackup=raw;const s=result.stats;openModal('معاينة النقل قبل الدمج',`<p class="muted">فحصنا ${fmt(s.readDays)} يومًا من ملف مساري. هذه <strong>الإضافات فقط</strong>، وستُحفظ على جهازك دون محو السجلات الحالية:</p><div class="grid three" style="margin:15px 0"><div class="week-stat"><strong>${fmt(s.weights)}</strong><span>قياس وزن</span></div><div class="week-stat"><strong>${fmt(s.meals)}</strong><span>وجبة</span></div><div class="week-stat"><strong>${fmt(s.workouts)}</strong><span>جلسة</span></div></div><p class="subtle">مشي: ${fmt(s.walkingDays)} يوم · نوم: ${fmt(s.sleepDays)} يوم · أسطر مستبعدة: ${fmt(s.skipped)}. تفضيلاتك الحالية محفوظة. إعادة استيراد نفس الملف لا تكرر السجلات ذات المعرف نفسه.</p><div class="alert warn">تأكدي أنك صدّرتِ نسخة WEJDAN FIT الحالية قبل الضغط على الدمج. لن نحذف النسخة الأصلية لمساري.</div><label class="masari-consent"><input type="checkbox" id="masariBackupConfirm"> حمّلت نسخة احتياطية قبل الدمج وأوافق على إضافة السجلات</label><button class="btn primary block" data-action="masari-merge-confirm">دمج السجلات المراجعة الآن</button>`)}catch(e){masariPendingBackup=null;toast('تعذرت المعاينة: '+String(e.message||'صيغة غير صالحة').slice(0,90))}}
-function masariConfirmMerge(){if(!masariPendingBackup||!document.getElementById('masariBackupConfirm')?.checked){toast('تأكدي من وجود نسخة احتياطية وحددي مربع الموافقة');return}try{const result=MASARI_MIGRATION.migrate(state,masariPendingBackup);const previous=state;const recovery=JSON.stringify(state);const priorRecovery=localStorage.getItem(RECOVERY_KEY);localStorage.setItem(RECOVERY_KEY,recovery);if(localStorage.getItem(RECOVERY_KEY)!==recovery)throw Error('Recovery snapshot failed');state=result.data;if(!save()){state=previous;try{if(priorRecovery===null)localStorage.removeItem(RECOVERY_KEY);else localStorage.setItem(RECOVERY_KEY,priorRecovery);if(localStorage.getItem(RECOVERY_KEY)!==priorRecovery)throw Error('Recovery rollback verification failed')}catch(rollbackError){toast('تعذّر استرجاع نسخة التراجع السابقة؛ صدّري بياناتك الحالية ولا تحذفي بيانات الموقع')}return}masariPendingBackup=null;closeModal();render();toast('أضفنا سجلات مساري دون حذف أي سجل سابق ♡')}catch(e){toast('لم نغيّر بياناتك بسبب خطأ في الاستيراد')}}
+function masariConfirmMerge(){
+ if(!masariPendingBackup||!document.getElementById('masariBackupConfirm')?.checked){toast('تأكدي من وجود نسخة احتياطية وحددي مربع الموافقة');return}
+ try{
+  const result=MASARI_MIGRATION.migrate(state,masariPendingBackup);
+  const previous=state;
+  const previousRaw=localStorage.getItem(KEY);
+  const recovery=JSON.stringify(state);
+  const priorRecovery=localStorage.getItem(RECOVERY_KEY);
+  // Commit the primary record first: a denied primary write must not touch the prior recovery slot.
+  state=result.data;
+  if(!save()){state=previous;return}
+  try{
+   localStorage.setItem(RECOVERY_KEY,recovery);
+   if(localStorage.getItem(RECOVERY_KEY)!==recovery)throw Error('Recovery snapshot verification failed');
+  }catch(recoveryError){
+   // Recovery is required for a successful merge; undo the primary write on failure.
+   state=previous;
+   let rolledBack=false,recoveryRestored=false;
+   try{
+    if(previousRaw===null)localStorage.removeItem(KEY);else localStorage.setItem(KEY,previousRaw);
+    rolledBack=localStorage.getItem(KEY)===previousRaw;
+   }catch(rollbackError){}
+   try{
+    if(localStorage.getItem(RECOVERY_KEY)!==priorRecovery){
+     if(priorRecovery===null)localStorage.removeItem(RECOVERY_KEY);else localStorage.setItem(RECOVERY_KEY,priorRecovery);
+    }
+    recoveryRestored=localStorage.getItem(RECOVERY_KEY)===priorRecovery;
+   }catch(rollbackError){}
+   if(!rolledBack||!recoveryRestored){
+    storageBlocked=true;
+    toast('تعذّر تأكيد التراجع بعد فشل الحفظ؛ لا تحذفي بيانات الموقع وصدّري نسخة احتياطية.');
+   }else toast('تعذّر حفظ نسخة التراجع؛ ألغينا الدمج وحافظنا على بياناتك السابقة.');
+   return;
+  }
+  masariPendingBackup=null;closeModal();render();toast('أضفنا سجلات مساري دون حذف أي سجل سابق ♡');
+ }catch(e){toast('لم نغيّر بياناتك بسبب خطأ في الاستيراد')}
+}
 
 function recipesHtml(list){return list.slice(0,24).map(r=>`<article class="recipe"><div class="recipe-meta"><span class="tag outline">${esc(r.category)}</span><span class="subtle"><span class="num">${fmt(r.estimatedCalories)}</span> سعرة تقديرية</span></div><h3>${esc(r.name)}</h3><div class="recipe-meta"><span class="subtle">مكونات غير متحقق منها</span><button class="btn-plain" data-action="recipe-to-meal" data-id="${esc(r.id)}">اختاريها ${I('add')}</button></div></article>`).join('')||'<div class="empty">ما لقينا وصفات بهذا البحث.</div>'}
 function weeklySnapshot(){const days=Array.from({length:7},(_,i)=>dayOffset(today(),-i));const from=days[6],to=days[0];const workouts=Object.entries(state.workouts).filter(([key,w])=>w?.finished&&key.slice(0,10)>=from&&key.slice(0,10)<=to).length;const meals=state.meals.filter(m=>m.date>=from&&m.date<=to).length;const walk=days.reduce((sum,d)=>sum+n(state.habits[d]?.walk),0);const sleep=days.map(d=>state.habits[d]?.sleep).filter(x=>validNumber(x,0,24));const avg=sleep.length?sleep.reduce((a,b)=>a+Number(b),0)/sleep.length:null;const weights=state.weights.filter(x=>validNumber(x.kg,25,350)&&x.date>=from&&x.date<=to).sort((a,b)=>a.date.localeCompare(b.date));return {from,to,workouts,partial:CORE.weekStats(state,today()).partial,rest:CORE.weekStats(state,today()).rest,meals,walk,avgSleep:avg,weightEntries:weights.length}}

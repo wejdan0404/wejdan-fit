@@ -158,3 +158,11 @@ V7-008 ما زال IN_PROGRESS/PARTIAL لأن أدلة المصادر المطل
 
 
 **تصحيح العدّ الموثق:** 152 ID فريدًا في crosswalk و86 صف قبول في Feature Matrix؛ مجموعة IDs مطابقة للـbaseline، دون حذف أو إعادة ترقيم.
+
+
+## 2026-12-01 — M05 atomicity patch (pending CI)
+- Primary write now occurs before touching the recovery slot; a denied primary write leaves the old recovery bytes untouched.
+- If writing the new recovery slot fails, the handler attempts to restore the original primary bytes and prior recovery slot; on unverifiable rollback, storage is blocked and the user is warned.
+- Added synthetic regression for denied recovery write, alongside existing denied-primary coverage. No private data used.
+- Isolated function harness exercised three cases; repository-wide CI, iPhone testing and release gate remain pending.
+- Next: inspect exact-SHA CI, then review partial-write/storage-quota edge cases and PWA update behavior. No automatic release.

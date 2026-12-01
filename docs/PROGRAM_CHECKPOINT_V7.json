@@ -3446,5 +3446,12 @@
     "lastHeartbeatFinding": "V7-008 remains IN_PROGRESS. Local readback complete: 152 IDs match archived HEAD; 360 tasks unique; E01-E80 are current evidence IDs; JSON valid; scheduledRunsConsumed=9. Daily queue continuation remains the authorized persistence mechanism. Next work: audit exact priority claim rows and reconcile outstanding behavior/nutrition/storage source/license records.",
     "currentGoalTitle": "V7-008 evidence verification",
     "nativeGoalStatus": "usageLimited"
+  },
+  "latestSafetyPatch": {
+    "date": "2026-12-01",
+    "focus": "M05 primary-first persistence and rollback on recovery write failure",
+    "tested": "synthetic isolated function harness: primary-denied, recovery-denied, success; full repository CI pending",
+    "status": "AWAITING_CI",
+    "next": "Run full regression on exact SHA; verify iPhone Safari/Home Screen storage and recovery before release"
   }
 }

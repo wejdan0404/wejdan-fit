@@ -223,3 +223,33 @@ try{
  if(m05RecoveryBefore===undefined)data.delete(actualRecoveryKey);else data.set(actualRecoveryKey,m05RecoveryBefore);
 }
 console.log('PASS: M05 denied primary write preserves previous recovery slot and in-memory state (synthetic mock)');
+
+// RC-01 M05: a denied recovery write after a successful primary write must roll back
+// the persisted primary state and preserve the prior recovery slot.
+const m05RecoveryEnv=makeEnv();
+const m05BeforeState=JSON.stringify(m05RecoveryEnv.ctx.__test.getState());
+const m05BeforePrimary=data.get(syntheticKey);
+const m05PriorSlot='{"fixture":"existing-undo-snapshot"}';
+const m05PriorSlotSaved=data.get(actualRecoveryKey);
+data.set(actualRecoveryKey,m05PriorSlot);
+m05RecoveryEnv.ctx.document.getElementById('masariBackupConfirm').checked=true;
+m05RecoveryEnv.ctx.__test.prepareMasariForTest(m05Legacy);
+const m05RecoverySetter=storage.setItem;
+let m05RecoveryDenied=0, m05PrimaryWrites=0;
+storage.setItem=(k,v)=>{
+ if(k===actualRecoveryKey){m05RecoveryDenied++;throw Error('synthetic recovery write denied')}
+ if(k===syntheticKey)m05PrimaryWrites++;
+ return m05RecoverySetter(k,v);
+};
+try{
+ m05RecoveryEnv.ctx.__test.masariConfirmMerge();
+ assert(m05PrimaryWrites>=2,'primary merge write and rollback must both be exercised');
+ assert(m05RecoveryDenied>0,'recovery write denial must be exercised');
+ assert.strictEqual(data.get(syntheticKey),m05BeforePrimary,'primary bytes rolled back after denied recovery');
+ assert.strictEqual(data.get(actualRecoveryKey),m05PriorSlot,'prior recovery slot preserved');
+ assert.strictEqual(JSON.stringify(m05RecoveryEnv.ctx.__test.getState()),m05BeforeState,'in-memory state rolled back');
+}finally{
+ storage.setItem=m05RecoverySetter;
+ if(m05PriorSlotSaved===undefined)data.delete(actualRecoveryKey);else data.set(actualRecoveryKey,m05PriorSlotSaved);
+}
+console.log('PASS: M05 denied recovery write rolls back primary bytes and preserves prior recovery (synthetic mock)');
