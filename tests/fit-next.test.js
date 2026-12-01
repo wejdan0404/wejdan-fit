@@ -108,3 +108,20 @@ console.log('PASS: malformed present fields rejected; absent legacy fields migra
  assert(source.includes('nutrientSourcesCard()')&&source.includes('مصادر المغذيات في وجباتك'),'nutrient sources UI linked to food page');
  console.log('nutrient sources tests passed');
 }
+
+{
+ const assert=require('node:assert/strict'),n=require('../fit-next.js');
+ const rows=[{id:'a',slot:'وجبة 2',name:'طبق',cal:0},{id:'b',slot:'وجبة 1',name:'فطور',cal:250,estimated:true},{id:'c',slot:'وجبة 2',name:'وجبة أخرى',cal:null}];
+ const before=JSON.stringify(rows),groups=n.mealTimeline(rows);
+ assert.deepEqual(groups.map(g=>g.slot),['وجبة 1','وجبة 2']);
+ assert.equal(groups[0].items[0].estimated,true);
+ assert.equal(groups[1].calKnown,false);
+ assert.equal(groups[1].items[0].cal,0);
+ assert.equal(groups[1].items[1].cal,null);
+ assert.equal(JSON.stringify(rows),before,'timeline must not mutate meal history');
+ assert.deepEqual(n.mealTimeline([]),[]);
+ const source=require('node:fs').readFileSync(require('node:path').join(__dirname,'..','app.js'),'utf8');
+ assert(source.includes('${mealTimelineCard()}'),'timeline visible in food view');
+ assert(source.includes('state.settings.calorieVisibility===false'),'privacy mode retained');
+ console.log('meal timeline tests passed');
+}

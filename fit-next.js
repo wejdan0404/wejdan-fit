@@ -71,6 +71,21 @@
     return goal;
   }
 
+  // Group recorded meals by the user's own slot labels; no invented clock times.
+  function mealTimeline(meals){
+    const order=['وجبة 1','وجبة 2','سناك اختياري'];
+    const groups=new Map();
+    for(const meal of Array.isArray(meals)?meals:[]){
+      if(!plain(meal))continue;
+      const slot=typeof meal.slot==='string'&&meal.slot.trim()?meal.slot.trim().slice(0,60):'غير محدد';
+      if(!groups.has(slot))groups.set(slot,[]);
+      groups.get(slot).push({id:String(meal.id??''),name:String(meal.name??'').slice(0,100),cal:finite(meal.cal,0,4000)?Number(meal.cal):null,estimated:meal.estimated===true});
+    }
+    return [...groups].sort(([a],[b])=>{
+      const ai=order.indexOf(a),bi=order.indexOf(b);
+      return (ai<0?order.length:ai)-(bi<0?order.length:bi)||a.localeCompare(b);
+    }).map(([slot,items])=>({slot,items,count:items.length,calKnown:items.every(x=>x.cal!==null),calTotal:round(items.reduce((sum,x)=>sum+(x.cal??0),0))}));
+  }
   function nutrientSources(meals,key){
     if(!['cal','protein','carbs','fat','fiber'].includes(key))throw Error('Unknown nutrient');
     const rows=Array.isArray(meals)?meals:[];
@@ -146,5 +161,5 @@
   function macrosEnergy(meal){if(!['protein','carbs','fat'].every(k=>finite(meal?.[k],0,1000)))return {status:'insufficient'};const value=4*Number(meal.protein)+4*Number(meal.carbs)+9*Number(meal.fat);const labelled=finite(meal.cal,0,10000)?Number(meal.cal):null;return {status:'estimate',fromMacros:round(value),labelled,delta:labelled===null?null:round(value-labelled)};}
   function shoppingList(items){const lines=[];for(const x of items||[]){const name=String(x?.name||'').trim().slice(0,120);if(name)lines.push({id:String(x.id||''),name,done:!!x.done});}return lines;}
   function trainingGuard(settings,checkin,exerciseId,core){const restricted=Array.isArray(settings?.avoidExercises)&&settings.avoidExercises.includes(exerciseId);const symptom=core.safetyCheck(checkin);return {restricted,paused:restricted||symptom.pause,reason:restricted?'هذه الحركة في قائمة الحركات المقيّدة حسب تعليماتك؛ راجعي الطبيبة قبل إضافتها للخطة':symptom.reason};}
-  return {nutritionGoal,nutrientBalance,nutrientSources,SCHEMA_VERSION,migrateState,validateState,previewBackup,weekDates,nutritionStats,weightTrend,strengthHistory,modeForDay,dayOverview,reviewAllergens,recipePortion,macrosEnergy,shoppingList,trainingGuard,validDate};
+  return {nutritionGoal,nutrientBalance,nutrientSources,mealTimeline,SCHEMA_VERSION,migrateState,validateState,previewBackup,weekDates,nutritionStats,weightTrend,strengthHistory,modeForDay,dayOverview,reviewAllergens,recipePortion,macrosEnergy,shoppingList,trainingGuard,validDate};
 });
