@@ -253,3 +253,41 @@ try{
  if(m05PriorSlotSaved===undefined)data.delete(actualRecoveryKey);else data.set(actualRecoveryKey,m05PriorSlotSaved);
 }
 console.log('PASS: M05 denied recovery write rolls back primary bytes and preserves prior recovery (synthetic mock)');
+
+
+// M05: primary setItem succeeds, but the immediate read-back reports stale bytes.
+// This models a storage adapter/browser verification failure after mutation.
+const m05ReadbackEnv=makeEnv();
+const m05ReadbackState=JSON.stringify(m05ReadbackEnv.ctx.__test.getState());
+const m05ReadbackPrimary=data.get(syntheticKey);
+const m05ReadbackPriorSlot=data.get(actualRecoveryKey);
+const m05ReadbackSlot='{"fixture":"must-remain-untouched-on-primary-readback-failure"}';
+data.set(actualRecoveryKey,m05ReadbackSlot);
+m05ReadbackEnv.ctx.document.getElementById('masariBackupConfirm').checked=true;
+m05ReadbackEnv.ctx.__test.prepareMasariForTest(m05Legacy);
+const m05ReadbackSetter=storage.setItem;
+const m05ReadbackGetter=storage.getItem;
+let m05PrimarySetCount=0, m05StaleReadCount=0, m05RecoveryWriteCount=0;
+storage.setItem=(k,v)=>{
+ if(k===syntheticKey)m05PrimarySetCount++;
+ if(k===actualRecoveryKey)m05RecoveryWriteCount++;
+ return m05ReadbackSetter(k,v);
+};
+storage.getItem=(k)=>{
+ if(k===syntheticKey&&m05PrimarySetCount===1&&m05StaleReadCount++===0)return m05ReadbackPrimary;
+ return m05ReadbackGetter(k);
+};
+try{
+ m05ReadbackEnv.ctx.__test.masariConfirmMerge();
+ assert(m05PrimarySetCount>=2,'read-back failure must restore prior primary bytes');
+ assert(m05StaleReadCount>0,'synthetic stale read must be exercised');
+ assert.strictEqual(m05RecoveryWriteCount,0,'failed primary verification must not write recovery slot');
+ assert.strictEqual(data.get(syntheticKey),m05ReadbackPrimary,'original primary bytes restored');
+ assert.strictEqual(data.get(actualRecoveryKey),m05ReadbackSlot,'previous recovery snapshot remains intact');
+ assert.strictEqual(JSON.stringify(m05ReadbackEnv.ctx.__test.getState()),m05ReadbackState,'in-memory state unchanged');
+}finally{
+ storage.setItem=m05ReadbackSetter;
+ storage.getItem=m05ReadbackGetter;
+ if(m05ReadbackPriorSlot===undefined)data.delete(actualRecoveryKey);else data.set(actualRecoveryKey,m05ReadbackPriorSlot);
+}
+console.log('PASS: M05 stale primary read-back restores primary and preserves recovery slot (synthetic mock)');
