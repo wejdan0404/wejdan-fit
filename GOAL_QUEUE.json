@@ -1,0 +1,188 @@
+{
+  "schemaVersion": 1,
+  "project": "WEJDAN FIT V7",
+  "updatedAt": "2026-11-28",
+  "policy": "Keep criteria stable; never mark complete to avoid difficulty. A project goal may be complete while independent release gates stay explicitly blocked only if its own acceptance criteria say so.",
+  "items": [
+    {
+      "id": "RC-01-BROWSER-EVIDENCE",
+      "title": "Verify and record RC-01 synthetic HTTP browser acceptance on current development HEAD",
+      "status": "COMPLETE",
+      "priority": "P0",
+      "source": "User continuation request plus docs/RC_01_TODAY_AR.md acceptance protocol",
+      "dependencies": [],
+      "acceptance": [
+        "Live CI exact-SHA status for current branch HEAD and e63b1cf recorded",
+        "Seven local project test commands pass",
+        "HTTP browser evidence covers persistence, export/import/restore, malformed input, corrupt stored state, denied write, and offline/cache reload",
+        "Update RC and checkpoint with evidence while preserving task IDs and scheduled run count"
+      ],
+      "nextActions": [
+        "Finalize GOAL_CURRENT.md and GOAL_EVALUATION.md readback",
+        "Update RC and checkpoint on development branch after fresh HEAD/blob check",
+        "Reread updated files and validate JSON/task IDs/counts"
+      ],
+      "evidence": [
+        "CI run 46034324634: success on abb076e2f9a79246ebc60a4d6a66c386066792c2",
+        "CI run 46034307745: success on e63b1cf7d50f0e19eee791759d32c0235fbf071c",
+        "Local tests: regression, fit-core, fit-next, exercise-coach, exercise-alternatives, masari-merge, pwa-preflight all passed",
+        "HTTP synthetic acceptance: see ../http-smoke-evidence.json"
+      ],
+      "completedAt": "2026-11-27",
+      "outcome": "Acceptance evidence recorded in docs/RC_01_TODAY_AR.md and docs/PROGRAM_CHECKPOINT_V7.json; local evidence at ../http-smoke-evidence.json. Release remains NO-GO."
+    },
+    {
+      "id": "RC-01-IPHONE-HUMAN-GATE",
+      "title": "Complete real iPhone Safari/Home Screen and VoiceOver review, human safety/content review, then obtain owner release approval",
+      "status": "BLOCKED_EXTERNAL",
+      "priority": "P0",
+      "source": "Release gates in docs/RC_01_TODAY_AR.md and explicit owner release boundary",
+      "dependencies": [
+        "RC-01-BROWSER-EVIDENCE"
+      ],
+      "acceptance": [
+        "Evidence from real iPhone Safari and Home Screen context, including backup/restore and VoiceOver",
+        "Human safety/content review recorded",
+        "Explicit owner release approval recorded"
+      ],
+      "blocker": "Real iPhone Safari/Home Screen and VoiceOver device access plus human safety/content review and explicit owner approval are not available in this environment.",
+      "nextActions": [
+        "Keep release NO-GO. Resume this gate when real device and human reviewer evidence are available; do not treat Chromium tests as substitutes."
+      ],
+      "startedAt": "2026-11-27",
+      "nativeGoalStatus": "not_created_automatic_successor_unsupported"
+    },
+    {
+      "id": "V7-002",
+      "title": "Bounded audit M04-M06",
+      "status": "COMPLETE",
+      "priority": "P0",
+      "source": "docs/PROGRAM_CHECKPOINT_V7.json nextActions",
+      "dependencies": [
+        "V7-003"
+      ],
+      "acceptance": [
+        "Evidence and synthetic fixture separate reproducible failures from risks; no unsupported production change"
+      ],
+      "nextActions": [
+        "Perform bounded M04-M06 review from checkpoint with live HEAD/blob evidence",
+        "Pursue independent V7-008/009/011/016 lanes as qualified",
+        "Keep iPhone/human-review gate external and RC NO-GO"
+      ],
+      "startedAt": "2026-11-27",
+      "nativeGoalStatus": "not_created_automatic_successor_unsupported",
+      "completedAt": "2026-11-27",
+      "outcome": "Bounded M04-M06 audit complete. M04/M06 not reproduced in VM fixture; M05 confirmed and routed to existing build task V7-029."
+    },
+    {
+      "id": "V7-008",
+      "title": "Verify local competitor primary claims and licensing/source registry; extend evidence to fear avoidance and enjoyment",
+      "status": "IN_PROGRESS",
+      "priority": "P1",
+      "source": "docs/PROGRAM_CHECKPOINT_V7.json nextActions",
+      "dependencies": [
+        "V7-001"
+      ],
+      "acceptance": [
+        "Dated primary links, limitations, license/source findings, and no invented coverage"
+      ],
+      "nextActions": [
+        "Review the exact priority claim rows in R1/R2/R3/R4 against existing dated evidence; classify each remaining row as verified, unavailable, or author hypothesis without asserting exhaustive feature or license coverage.",
+        "Reconcile the remaining nutrition, storage and behavior references at source-record level, particularly E03/E05/E06/E08/E09; record access, study/license limitations and no health efficacy inference.",
+        "Run JSON, cross-reference, 360-task-ID, 152-ID baseline, scheduled-run-count, readback and git diff checks before reevaluating V7-008; do not lower acceptance criteria."
+      ],
+      "startedAt": "2026-11-27",
+      "progressNote": "2026-11-28: Added E53–E80 (source entries); prior E81/E82 references were unsupported and removed. Limited source records for R1/R2/R4 plus E01–E09 abstract/bibliographic reconciliation. R1 has 18/18 names linked to bounded sources, R2 18/18, R3 7/7 local names, R4 13/13; source/name coverage does not mean every matrix claim or license has been checked. Explicit remaining gaps include full-text/license verification for E03/E05/E06/E07–E09, full review of priority claims in source matrices, and qualified nutrition/storage/behavior source reconciliation. Corrected stale E74/E80 wording. V7-008 remains IN_PROGRESS; scheduledRunsConsumed=9. Count clarification: Feature Matrix has 86 source acceptance rows; 152 unique crosswalk IDs match HEAD baseline exactly. The arithmetic 86+49+16 is not the unique ID count.",
+      "nativeGoalId": "01a21e03-c7ca-7c80-ac6a-e3490d5e5e9b",
+      "nativeGoalThreadId": "01a21e4d-8ea5-7393-a83d-f6ad63de1bc6"
+    },
+    {
+      "id": "V7-009",
+      "title": "Trace 151 requirements by family against implementation and test evidence",
+      "status": "QUEUED",
+      "priority": "P1",
+      "source": "docs/PROGRAM_CHECKPOINT_V7.json nextActions",
+      "dependencies": [
+        "V7-007"
+      ],
+      "acceptance": [
+        "Explicit evidence or gap for every criterion; preserve all original IDs and avoid false implemented status"
+      ],
+      "nextActions": [
+        "Start with F14/F04/F07 as checkpoint specifies"
+      ]
+    },
+    {
+      "id": "V7-011",
+      "title": "Verify Saudi competitor features from official sources and record access limits",
+      "status": "QUEUED",
+      "priority": "P1",
+      "source": "docs/PROGRAM_CHECKPOINT_V7.json nextActions",
+      "dependencies": [
+        "V7-001"
+      ],
+      "acceptance": [
+        "Dated official claims mapped to relevant V7 feature; access limitations explicit"
+      ],
+      "nextActions": [
+        "Proceed as independent research when current RC evidence goal is recorded"
+      ]
+    },
+    {
+      "id": "V7-016",
+      "title": "Verify SDT research and produce autonomy design rationale using existing evidence",
+      "status": "QUEUED",
+      "priority": "P1",
+      "source": "docs/PROGRAM_CHECKPOINT_V7.json nextActions",
+      "dependencies": [
+        "V7-001"
+      ],
+      "acceptance": [
+        "Evidence-based autonomy choices and limits, with no unsupported efficacy claims"
+      ],
+      "nextActions": [
+        "Reuse E01 and avoid duplicate research search"
+      ]
+    },
+    {
+      "title": "Repair recovery-slot overwrite on failed Masari merge at existing V7-029 build gate",
+      "acceptance": [
+        "On denied primary save, preserve primary bytes, active state, and any prior recovery bytes",
+        "On successful merge, recovery bytes equal exact pre-merge state",
+        "If recovery-slot rollback also fails, show truthful warning and preserve every remaining copy"
+      ],
+      "id": "V7-002-M05-RECOVERY-ATOMICITY",
+      "source": "Synthetic VM repro documented in docs/STORAGE_MUTATION_AUDIT_V7_AR.md",
+      "status": "QUEUED_FOR_BUILD_GATE",
+      "nativeGoalStatus": "not_created_automatic_successor_unsupported",
+      "priority": "P0",
+      "scope": "No schema/key change; synthetic fixtures only",
+      "dependencies": [
+        "V7-024",
+        "V7-027",
+        "V7-029"
+      ]
+    },
+    {
+      "id": "SMART-NUT-001",
+      "title": "Daily nutrition goals and balance",
+      "status": "IN_PROGRESS",
+      "priority": "P0",
+      "source": "Owner 2026-12-01",
+      "dependencies": [],
+      "acceptance": [
+        "Full CI",
+        "Browser goal save/reload",
+        "React build integration"
+      ],
+      "nextActions": [
+        "Verify exact CI",
+        "Complete React first slice"
+      ]
+    }
+  ],
+  "nativeGoalChaining": {
+    "supported": false,
+    "note": "Native Goal successor creation unavailable; heartbeat proceeds with V7-008 as next authorized queued objective and keeps repair linked to V7-029 build gate."
+  }
+}

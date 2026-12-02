@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "project": "WEJDAN FIT V7",
+  "entries": [
+    {
+      "goalId": "01a21e03-c7ca-7c80-ac6a-e3490d5e5e9b",
+      "title": "Document evidence-backed RC-01 acceptance and preserve release gates",
+      "status": "COMPLETE",
+      "activatedAt": "2026-11-27",
+      "completionCriteria": "Exact-SHA CI, local suite, and synthetic HTTP acceptance are documented in project RC/checkpoint and all goal artifacts read back; release gates remain explicit and unchanged.",
+      "evidenceAtActivation": {
+        "head": "abb076e2f9a79246ebc60a4d6a66c386066792c2",
+        "ci": [
+          46034324634,
+          46034307745
+        ],
+        "localSuite": "7 project test commands passed",
+        "httpBrowser": "synthetic Chromium HTTP acceptance documented in work/http-smoke-evidence.json"
+      },
+      "outcome": "Native Goal status complete after acceptance artifacts and evidence readback. RC-01 remains PARTIAL / NO-GO; actual device, human review and owner approval are still pending.",
+      "goalToolResult": {
+        "timeUsedSeconds": 196,
+        "tokensUsed": 29723,
+        "status": "complete"
+      },
+      "completedAt": "2026-11-27"
+    },
+    {
+      "title": "V7-008 — verify evidence and Saudi competitor claims",
+      "goalId": "01a21e03-c7ca-7c80-ac6a-e3490d5e5e9b",
+      "completionCriteria": "Dated primary sources or explicit evidence/access/license gaps are recorded; 151 requirement IDs remain unchanged; JSON/reference validation and readback pass.",
+      "evidenceAtActivation": {
+        "head": "abb076e2f9a79246ebc60a4d6a66c386066792c2",
+        "previousTask": "V7-002 bounded audit complete; M05 routed to V7-029",
+        "branch": "feature/masari-safe-merge-v1",
+        "scheduledRunsConsumed": 9
+      },
+      "activatedAt": "2026-11-27",
+      "status": "ACTIVE",
+      "outcome": null,
+      "latestProgressAt": "2026-11-28",
+      "latestEvidence": [
+        "docs/EVIDENCE_REGISTER_V7_AR.md: E30-E31",
+        "docs/COMPETITOR_RESEARCH_ROUND_03_AR.md: Mudribk and HIMMA rechecks"
+      ]
+    }
+  ],
+  "transitionPolicy": "Archive only after written acceptance is verified. Select the first dependency-ready QUEUED item from GOAL_QUEUE.json. Native successor Goal creation is unavailable in this Codex thread; do not imply otherwise."
+}
