@@ -291,3 +291,45 @@ try{
  if(m05ReadbackPriorSlot===undefined)data.delete(actualRecoveryKey);else data.set(actualRecoveryKey,m05ReadbackPriorSlot);
 }
 console.log('PASS: M05 stale primary read-back restores primary and preserves recovery slot (synthetic mock)');
+
+
+// M05: when the primary write succeeds but verification fails AND rollback is
+// denied, the UI must enter blocked-storage mode; the previous recovery is intact.
+const m05BlockedEnv=makeEnv();
+const m05BlockedBefore=JSON.stringify(m05BlockedEnv.ctx.__test.getState());
+const m05BlockedPrimary=data.get(syntheticKey);
+const m05BlockedOldRecovery=data.get(actualRecoveryKey);
+const m05BlockedRecovery='{"fixture":"previous-recovery-survives-unrecoverable-write"}';
+data.set(actualRecoveryKey,m05BlockedRecovery);
+m05BlockedEnv.ctx.document.getElementById('masariBackupConfirm').checked=true;
+m05BlockedEnv.ctx.__test.prepareMasariForTest(m05Legacy);
+const m05BlockedSet=storage.setItem,m05BlockedGet=storage.getItem;
+let m05BlockedWrites=0,m05BlockedStale=false;
+storage.setItem=(k,v)=>{
+ if(k===syntheticKey){
+  m05BlockedWrites++;
+  if(m05BlockedWrites>1)throw Error('synthetic rollback denied');
+ }
+ return m05BlockedSet(k,v);
+};
+storage.getItem=(k)=>{
+ if(k===syntheticKey&&m05BlockedWrites===1&&!m05BlockedStale){
+  m05BlockedStale=true;
+  return m05BlockedPrimary;
+ }
+ return m05BlockedGet(k);
+};
+try{
+ m05BlockedEnv.ctx.__test.masariConfirmMerge();
+ assert(m05BlockedStale&&m05BlockedWrites>=2,'exercise failed verification and failed rollback');
+ assert.strictEqual(data.get(actualRecoveryKey),m05BlockedRecovery,'recovery slot cannot be overwritten');
+ assert.strictEqual(JSON.stringify(m05BlockedEnv.ctx.__test.getState()),m05BlockedBefore,'in-memory state remains original');
+ assert.notStrictEqual(data.get(syntheticKey),m05BlockedPrimary,'fixture must expose unresolved primary mutation');
+ assert.strictEqual(m05BlockedEnv.ctx.__test.save(),false,'further writes must be blocked after uncertain rollback');
+}finally{
+ storage.setItem=m05BlockedSet;
+ storage.getItem=m05BlockedGet;
+ if(m05BlockedPrimary===undefined)data.delete(syntheticKey);else data.set(syntheticKey,m05BlockedPrimary);
+ if(m05BlockedOldRecovery===undefined)data.delete(actualRecoveryKey);else data.set(actualRecoveryKey,m05BlockedOldRecovery);
+}
+console.log('PASS: M05 failed rollback blocks subsequent writes and preserves recovery slot (synthetic mock)');
