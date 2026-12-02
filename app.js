@@ -135,7 +135,21 @@ function masariConfirmMerge(){
   const priorRecovery=localStorage.getItem(RECOVERY_KEY);
   // Commit the primary record first: a denied primary write must not touch the prior recovery slot.
   state=result.data;
-  if(!save()){state=previous;return}
+  if(!save()){
+   // Read-back verification can fail after a successful primary write.
+   // Restore the exact prior bytes without modifying the recovery slot.
+   state=previous;
+   let restored=false;
+   try{
+    if(previousRaw===null)localStorage.removeItem(KEY);else localStorage.setItem(KEY,previousRaw);
+    restored=localStorage.getItem(KEY)===previousRaw;
+   }catch(rollbackError){}
+   if(!restored){
+    storageBlocked=true;
+    toast('تعذّر تأكيد استعادة السجل السابق؛ لا تحذفي بيانات الموقع واحتفظي بنسخة احتياطية.');
+   }
+   return;
+  }
   try{
    localStorage.setItem(RECOVERY_KEY,recovery);
    if(localStorage.getItem(RECOVERY_KEY)!==recovery)throw Error('Recovery snapshot verification failed');
