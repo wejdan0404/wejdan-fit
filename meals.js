@@ -116,6 +116,7 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
             ${meal.ingredients.length ? `<p class="subtle">${esc(meal.ingredients.join('، '))}</p>` : ''}
             <div class="actions-row"><button class="btn secondary small" data-action="food-repeat" data-id="${esc(meal.id)}">سجّليها لليوم</button>
             <button class="btn-plain" data-action="food-edit-repeat" data-id="${esc(meal.id)}">تعديل قبل التسجيل</button>
+            <button class="btn-plain" data-action="food-edit-saved" data-id="${esc(meal.id)}">تعديل الوجبة المحفوظة</button>
             ${meal.ingredients.length ? planButton(meal.id) : ''}
             <button class="btn-plain" data-action="food-unfavorite" data-id="${esc(meal.id)}">إزالة الحفظ</button></div></li>`).join('')}</ul>` :
             '<p class="subtle">فعّلي «احفظيها ضمن وجباتي» عند التسجيل عشان تضيفين الوجبة بسرعة المرة الجاية.</p>'}
@@ -210,9 +211,10 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
       const extras = plan.extras.filter(item => item !== id);
       changeFood({ extras, bought: keepBought(plan.plan, extras) });
     }
-    if (name === 'food-repeat' || name === 'food-edit-repeat') {
+    if (['food-repeat', 'food-edit-repeat', 'food-edit-saved'].includes(name)) {
       const favorite = plan.favorites.find(meal => meal.id === id);
       if (!favorite) return;
+      if (name === 'food-edit-saved') return mealModal(favorite, null, { editSaved: true });
       if (name === 'food-edit-repeat') return mealModal(favorite);
       const state = getState();
       const previous = state.meals;
@@ -239,8 +241,8 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
     }
   }
 
-  function keepBought(plan, extras) {
-    const keep = new Set([...extras, ...plan.flatMap(id => findMeal(id)?.ingredients || [])]);
+  function keepBought(plan, extras, updatedMeal) {
+    const keep = new Set([...extras, ...plan.flatMap(id => (id === updatedMeal?.id ? updatedMeal : findMeal(id))?.ingredients || [])]);
     return get().bought.filter(item => keep.has(item));
   }
 
@@ -287,7 +289,17 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
     return [...get().favorites.filter(meal => meal.id !== item.id), item];
   }
 
-  return { view, review, actions, submit, favoriteEntry, ingredientCounts, choices };
+  function updateFavorite(id, entry, ingredientText) {
+    const current = get();
+    if (!current.favorites.some(meal => meal.id === id)) return;
+    const ingredients = parseItems(ingredientText);
+    const updatedMeal = { ...entry, id, ingredients };
+    const favorites = current.favorites.map(meal => meal.id === id ? updatedMeal : meal);
+    const plan = ingredients.length ? current.plan : current.plan.filter(item => item !== id);
+    changeFood({ favorites, plan, bought: keepBought(plan, current.extras, updatedMeal) }, 'انحفظ تعديل وجبتك.', true);
+  }
+
+  return { view, review, actions, submit, favoriteEntry, updateFavorite, ingredientCounts, choices };
 }
 
 window.FitMeals = { createMeals, restoreFood, defaults };
