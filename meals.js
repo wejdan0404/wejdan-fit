@@ -1,0 +1,294 @@
+/* Home meal ideas use ingredient lists. Nutrition values come from the user's entries. */
+(() => {
+'use strict';
+
+const mealIdeas = [
+  { id: 'kabsa', name: 'كبسة دجاج منزلية', minutes: 45, ingredients: ['دجاج', 'أرز', 'طماطم', 'بصل', 'بهارات كبسة'], prep: 'إذا كان الدجاج والأرز مطبوخين، استخدميهما كأساس لوجبة سريعة حسب طريقتك.' },
+  { id: 'saleeg', name: 'سليق بالدجاج', minutes: 45, ingredients: ['دجاج', 'أرز', 'حليب', 'مرق'], prep: 'جهّزي المرق في يوم يناسبك لتسهيل الطبخ وقت الوجبة.' },
+  { id: 'jareesh', name: 'جريش باللبن', minutes: 60, ingredients: ['جريش', 'لبن', 'بصل', 'كمون'], prep: 'قطّعي البصل مسبقًا واستخدمي طريقة الجريش اللي تفضّلينها.' },
+  { id: 'eggs', name: 'شكشوكة', minutes: 15, ingredients: ['بيض', 'طماطم', 'بصل', 'خبز'], prep: 'قطّعي الطماطم والبصل مسبقًا، وخلي الخبز خيارًا جانبيًا.' },
+  { id: 'foul', name: 'فول بالطماطم والليمون', minutes: 10, ingredients: ['فول مطبوخ', 'طماطم', 'ليمون', 'خبز'], prep: 'استخدمي فولًا مطبوخًا وقت الزحمة وأضيفي الطماطم والليمون عند التقديم.' },
+  { id: 'yogurt', name: 'زبادي بالتمر والشوفان', minutes: 5, ingredients: ['زبادي', 'تمر', 'شوفان'], prep: 'جهّزي الشوفان والتمر وأضيفي الزبادي وقت الوجبة.' },
+  { id: 'lentil', name: 'شوربة عدس وجزر', minutes: 25, ingredients: ['عدس', 'جزر', 'بصل', 'كمون', 'ليمون'], prep: 'جهّزي الجزر والبصل مسبقًا، وقدّمي الليمون مع الوجبة.' },
+  { id: 'tuna', name: 'ساندويتش تونة وخيار', minutes: 10, ingredients: ['تونة', 'خيار', 'ليمون', 'خبز'], prep: 'حضّري الخيار أولًا واخلطي التونة وقت الأكل.' },
+  { id: 'rice', name: 'صحن دجاج وأرز وخيار', minutes: 10, ingredients: ['دجاج مطبوخ', 'أرز مطبوخ', 'خيار', 'ليمون'], prep: 'وجبة سريعة إذا كان الدجاج والأرز جاهزين ومخزّنين بشكل مناسب.' },
+  { id: 'labneh', name: 'ساندويتش لبنة وخيار', minutes: 5, ingredients: ['لبنة', 'خيار', 'خبز'], prep: 'جهّزي الخيار قبل الوجبة واختاري الخبز اللي عندك.' },
+  { id: 'beans', name: 'سلطة حمص وخيار', minutes: 10, ingredients: ['حمص مطبوخ', 'خيار', 'طماطم', 'ليمون'], prep: 'استخدمي الحمص المطبوخ وأضيفي الخضار والليمون وقت التقديم.' },
+  { id: 'tamees', name: 'تميس بالبيض والطماطم', minutes: 15, ingredients: ['تميس', 'بيض', 'طماطم'], prep: 'جهّزي البيض والطماطم وقدّميهما مع التميس.' }
+];
+
+const cues = [['hungry', 'جوعانة'], ['craving', 'مشتهية'], ['stressed', 'متوترة'], ['satisfied', 'شبعانة']];
+const nutritionModes = ['habits', 'calories'];
+const defaults = () => ({ mode: 'habits', favorites: [], plan: [], bought: [], extras: [], cues: {}, reviews: {} });
+const plainText = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
+const items = value => Array.isArray(value) ? [...new Set(value.map(item => plainText(item, 80)).filter(Boolean))] : [];
+const parseItems = value => items((value || '').split(/[,،\n]+/)).slice(0, 30);
+const numbers = { cal: 4000, protein: 300, carbs: 600, fat: 300 };
+
+function restoreFood(raw, validDate, validNumber) {
+  const result = defaults();
+  if (!raw || typeof raw !== 'object') return result;
+  if (nutritionModes.includes(raw.mode)) result.mode = raw.mode;
+  if (Array.isArray(raw.favorites)) {
+    result.favorites = raw.favorites.filter(entry => entry && /^saved_\d+_\d+$/.test(entry.id) && plainText(entry.name, 100)).map(entry => ({
+      id: entry.id, name: plainText(entry.name, 100), slot: plainText(entry.slot, 40),
+      ingredients: items(entry.ingredients).slice(0, 30),
+      ...Object.fromEntries(Object.entries(numbers).map(([k, max]) => [k, validNumber(entry[k], 0, max) ? Number(entry[k]) : null]))
+    }));
+  }
+  const known = new Set([...mealIdeas, ...result.favorites].map(entry => entry.id));
+  result.plan = items(raw.plan).filter(id => known.has(id));
+  result.bought = items(raw.bought);
+  result.extras = items(raw.extras);
+  for (const [date, value] of Object.entries(raw.cues || {})) {
+    if (!validDate(date) || !Array.isArray(value)) continue;
+    result.cues[date] = cues.map(([id]) => id).filter(id => value.includes(id));
+  }
+  for (const [date, review] of Object.entries(raw.reviews || {})) {
+    if (!validDate(date) || !review) continue;
+    result.reviews[date] = { worked: plainText(review.worked, 220), barrier: plainText(review.barrier, 220),
+      next: plainText(review.next, 220) };
+  }
+  return result;
+}
+
+function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save, render, toast, openModal, closeModal, mealModal, targets, foodType, nutrientTotal, nutrientCoverage, weeklySnapshot }) {
+  const get = () => getState().foodPlan;
+  let filters = { query: '', minutes: '', pantry: [] };
+  const definitions = () => [...mealIdeas, ...get().favorites];
+  const findMeal = id => definitions().find(meal => meal.id === id);
+
+  function changeFood(update, message, dismiss = false) {
+    const state = getState();
+    const previous = state.foodPlan;
+    state.foodPlan = { ...previous, ...update };
+    if (!save()) {
+      state.foodPlan = previous;
+      return false;
+    }
+    if (dismiss) closeModal();
+    render(true);
+    if (message) toast(message);
+    return true;
+  }
+
+  function choices() {
+    const { query, minutes, pantry } = filters;
+    return mealIdeas.filter(meal => (!query || meal.name.includes(query)) && (!minutes || meal.minutes <= Number(minutes)))
+      .map(meal => ({ ...meal, missing: pantry.length ? meal.ingredients.filter(item => !pantry.includes(item)) : [] }))
+      .sort((a, b) => (pantry.length ? a.missing.length - b.missing.length : 0) || (minutes ? a.minutes - b.minutes : 0));
+  }
+
+  function ingredientCounts() {
+    const tally = new Map(get().extras.map(item => [item, 0]));
+    for (const id of get().plan) {
+      for (const item of findMeal(id)?.ingredients || []) tally.set(item, (tally.get(item) || 0) + 1);
+    }
+    return tally;
+  }
+
+  const planButton = id => `<button class="btn outline small" type="button" data-action="food-plan" data-id="${esc(id)}" aria-pressed="${get().plan.includes(id)}">
+    ${get().plan.includes(id) ? 'إزالة من المشتريات' : 'أضيفي للمشتريات'}</button>`;
+
+  function view() {
+    const state = getState();
+    const plan = get();
+    const meals = state.meals.filter(meal => meal.date === today());
+    const calories = plan.mode === 'calories';
+    const tally = ingredientCounts();
+    const selectedCues = plan.cues[today()] || [];
+    return `${pageHeader('أكلي', 'سجّلي وجباتك المعتادة واختاري طريقة المتابعة اللي تناسبك.')}
+      <section class="card plan-hero">
+        <div class="card-header"><div><h2>تسجيل الأكل اليوم</h2><span class="card-sub">${fmt(meals.length)} وجبة أو سناك مسجّل</span></div>
+        <div class="pills" aria-label="طريقة متابعة الأكل">${[['habits','العادات'],['calories','السعرات']].map(([id, label]) =>
+          `<button class="pill ${plan.mode === id ? 'active' : ''}" data-action="food-track" data-id="${id}" aria-pressed="${plan.mode === id}">${label}</button>`).join('')}</div></div>
+        <div class="actions-row"><button class="btn primary" data-action="open-meal">سجّلي وجبة</button>
+          ${calories ? '<button class="btn outline" data-action="open-ingredient">حاسبة المقادير</button><button class="btn outline" data-action="food-target">تعديل أهدافي</button>' : ''}</div>
+        ${calories ? nutritionNumbers(meals) : ''}
+        ${meals.length ? `<ul class="status-list feature-section">${meals.map(meal => `<li class="entry">
+          <div class="entry-main"><strong>${esc(meal.name)}</strong><span>${esc(meal.slot)}
+          ${calories ? ' · ' + (meal.cal == null ? 'السعرات غير مسجّلة' : fmt(meal.cal) + ' سعرة') : ''}</span></div>
+          <button class="btn-plain" data-action="delete-meal" data-id="${esc(meal.id)}">حذف</button></li>`).join('')}</ul>` : ''}
+      </section>
+      <div class="grid two feature-grid feature-section">
+        <section class="card"><h2>وجباتي المحفوظة</h2>
+          ${plan.favorites.length ? `<ul class="status-list">${plan.favorites.map(meal => `<li class="meal-list-item"><strong>${esc(meal.name)}</strong>
+            ${meal.ingredients.length ? `<p class="subtle">${esc(meal.ingredients.join('، '))}</p>` : ''}
+            <div class="actions-row"><button class="btn secondary small" data-action="food-repeat" data-id="${esc(meal.id)}">سجّليها لليوم</button>
+            <button class="btn-plain" data-action="food-edit-repeat" data-id="${esc(meal.id)}">تعديل قبل التسجيل</button>
+            ${meal.ingredients.length ? planButton(meal.id) : ''}
+            <button class="btn-plain" data-action="food-unfavorite" data-id="${esc(meal.id)}">إزالة الحفظ</button></div></li>`).join('')}</ul>` :
+            '<p class="subtle">فعّلي «احفظيها ضمن وجباتي» عند التسجيل عشان تضيفين الوجبة بسرعة المرة الجاية.</p>'}
+        </section>
+        <section class="card"><h2>كيف كان شعورك اليوم؟</h2><p class="subtle">اختاري اللي يصف يومك. تقدرين تختارين أكثر من شعور أو تتركينها فاضية.</p>
+          <div class="pills">${cues.map(([id, label]) => `<button class="pill ${selectedCues.includes(id) ? 'active' : ''}" data-action="food-cue" data-id="${id}" aria-pressed="${selectedCues.includes(id)}">${label}</button>`).join('')}</div>
+        </section>
+      </div>
+      <div class="grid two feature-grid feature-section">
+        <section class="card" aria-labelledby="mealIdeas"><h2 id="mealIdeas">أكلات سعودية وبيتية</h2>
+          <form id="foodFiltersForm" class="feature-form"><div class="form-grid">
+            <label class="field">ابحثي عن وجبة<input name="query" type="search" maxlength="100" value="${esc(filters.query)}"></label>
+            <label class="field">كم وقتك؟<select name="minutes">
+              ${[['','أي وقت'],['5','٥ دقائق'],['10','١٠ دقائق'],['15','١٥ دقيقة'],['30','٣٠ دقيقة']].map(([id, label]) =>
+                `<option value="${id}" ${filters.minutes === id ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div>
+            <label class="field">وش متوفر عندك؟<input name="pantry" maxlength="350" placeholder="خبز، خيار، تونة" value="${esc(filters.pantry.join('، '))}"></label>
+            <button type="submit" class="btn secondary small">عرض الخيارات</button>
+          </form>
+          <ul class="status-list">${choices().map(meal => `<li class="meal-list-item">
+            <div class="recipe-meta"><h3>${meal.name}</h3><span class="tag outline">${fmt(meal.minutes)} دقيقة تقريبًا</span></div>
+            <p class="subtle">${esc(meal.ingredients.join('، '))}</p>
+            ${filters.pantry.length ? `<p class="subtle">${meal.missing.length ? 'قد تحتاجين: ' + esc(meal.missing.join('، ')) : 'كل المكونات موجودة حسب قائمتك'}</p>` : ''}
+            <details><summary>فكرة للتجهيز</summary><p>${meal.prep}</p></details>
+            <div class="actions-row"><button class="btn secondary small" data-action="food-idea" data-id="${meal.id}">سجّليها</button>${planButton(meal.id)}</div>
+          </li>`).join('') || '<li class="subtle feature-section">ما لقينا وجبة ضمن الوقت والبحث. جرّبي وقتًا أطول أو اسمًا آخر.</li>'}</ul>
+        </section>
+        <section class="card" aria-labelledby="shoppingTitle"><h2 id="shoppingTitle">قائمة المشتريات</h2>
+          <p class="subtle">${plan.plan.length ? 'من ' + fmt(plan.plan.length) + ' وجبة مختارة. المكونات المشتركة تظهر مرة واحدة.' : 'اختاري وجبة لتجميع مكوناتها أو أضيفي صنفًا بنفسك.'}</p>
+          <form id="foodGroceryForm" class="feature-form"><label class="field">صنف إضافي<input name="item" maxlength="80" required></label>
+            <button class="btn secondary small" type="submit">أضيفي الصنف</button></form>
+          <ul class="status-list">${[...tally].map(([item, count]) => `<li class="entry">
+            <button class="pill ${plan.bought.includes(item) ? 'active' : ''}" data-action="food-bought" data-id="${esc(item)}" aria-pressed="${plan.bought.includes(item)}">${plan.bought.includes(item) ? '✓ ' : ''}${esc(item)}</button>
+            ${count > 1 ? `<span class="subtle">في ${fmt(count)} وجبات</span>` : ''}
+            ${plan.extras.includes(item) ? `<button class="btn-plain" data-action="food-remove-item" data-id="${esc(item)}" aria-label="حذف ${esc(item)}">حذف</button>` : ''}
+          </li>`).join('')}</ul>
+        </section>
+      </div>`;
+  }
+
+  function nutritionNumbers(meals) {
+    const t = targets();
+    const sum = nutrientTotal();
+    const coverage = nutrientCoverage();
+    return `<div class="feature-section"><div class="pills">
+      ${[['high', 'أعلى كارب'], ['medium', 'متوسط كارب']].map(([id, label]) =>
+        `<button class="pill ${foodType() === id ? 'active' : ''}" data-food-mode="${id}" aria-pressed="${foodType() === id}">${label}</button>`).join('')}</div>
+      <div class="metric-row"><span>السعرات المسجّلة</span><strong>${!meals.length ? '—' : fmt(sum.cal) + (coverage.cal ? '' : ' · سجل جزئي')} / ${fmt(t.cal)} سعرة</strong></div>
+      ${[['protein', 'بروتين', 'p'], ['carbs', 'كارب', 'c'], ['fat', 'دهون', 'f']].map(([key, label, target]) =>
+        `<div class="metric-row"><span>${label}</span><strong>${coverage[key] ? fmt(sum[key], 1) + ' / ' + fmt(t[target]) + ' جم' : 'غير مكتمل'}</strong></div>`).join('')}
+      <p class="subtle">الأهداف قابلة للتعديل حسب احتياجك. الأرقام المسجلة من مدخلاتك وملصقات المنتجات.</p></div>`;
+  }
+
+  function review() {
+    const stats = weeklySnapshot();
+    const dates = Object.keys(get().reviews).sort();
+    const latest = get().reviews[dates.at(-1)] || {};
+    const counts = cues.map(([id, label]) => [label, Object.entries(get().cues)
+      .filter(([date, selected]) => date >= stats.from && date <= stats.to && selected.includes(id)).length]).filter(([, count]) => count);
+    return `<section class="card feature-section"><h2>مراجعة الأسبوع</h2>
+      <p class="subtle">آخر ٧ أيام · ${fmt(stats.meals)} وجبة مسجّلة · ${fmt(stats.walk)} دقيقة مشي في سجل العادات</p>
+      ${counts.length ? `<ul class="fit-cue-summary">${counts.map(([label, count]) => `<li>${label} · ${fmt(count)} أيام</li>`).join('')}</ul>` : ''}
+      ${latest.next ? `<p>خطوتك القادمة: <strong>${esc(latest.next)}</strong></p>` : ''}
+      <form id="foodReviewForm" class="feature-form">
+        <div class="form-grid"><label class="field">وش ساعدك؟<textarea name="worked" maxlength="220">${esc(get().reviews[today()]?.worked || '')}</textarea></label>
+        <label class="field">وش صعّب عليك؟<textarea name="barrier" maxlength="220">${esc(get().reviews[today()]?.barrier || '')}</textarea></label></div>
+        <label class="field">تعديل واحد للأسبوع القادم<input name="next" required maxlength="220" value="${esc(get().reviews[today()]?.next || '')}"></label>
+        <button class="btn primary small" type="submit">حفظ المراجعة</button>
+      </form>
+      ${dates.length ? `<details class="feature-section"><summary>مراجعات سابقة</summary>
+        <ul class="status-list">${dates.reverse().slice(0, 8).map(date => `<li class="meal-list-item">
+          <strong>${esc(date)}</strong><p>${esc(get().reviews[date].next)}</p><p class="subtle">${esc(get().reviews[date].worked)} ${esc(get().reviews[date].barrier)}</p></li>`).join('')}</ul></details>` : ''}
+    </section>`;
+  }
+
+  function actions(name, button) {
+    const id = button.dataset.id;
+    const plan = get();
+    if (name === 'food-track' && nutritionModes.includes(id)) changeFood({ mode: id });
+    if (name === 'food-cue' && cues.some(cue => cue[0] === id)) {
+      const entries = plan.cues[today()] || [];
+      changeFood({ cues: { ...plan.cues, [today()]: entries.includes(id) ? entries.filter(item => item !== id) : [...entries, id] } });
+    }
+    if (name === 'food-idea' && findMeal(id)) mealModal(findMeal(id));
+    if (name === 'food-plan' && findMeal(id)) {
+      const next = plan.plan.includes(id) ? plan.plan.filter(item => item !== id) : [...plan.plan, id];
+      changeFood({ plan: next, bought: keepBought(next, plan.extras) });
+    }
+    if (name === 'food-bought' && ingredientCounts().has(id)) {
+      changeFood({ bought: plan.bought.includes(id) ? plan.bought.filter(item => item !== id) : [...plan.bought, id] });
+    }
+    if (name === 'food-remove-item') {
+      const extras = plan.extras.filter(item => item !== id);
+      changeFood({ extras, bought: keepBought(plan.plan, extras) });
+    }
+    if (name === 'food-repeat' || name === 'food-edit-repeat') {
+      const favorite = plan.favorites.find(meal => meal.id === id);
+      if (!favorite) return;
+      if (name === 'food-edit-repeat') return mealModal(favorite);
+      const state = getState();
+      const previous = state.meals;
+      const { ingredients, ...meal } = favorite;
+      state.meals = [...previous, { ...meal, date: today(), id: 'meal_' + Date.now() + '_' + Math.floor(Math.random() * 100000) }];
+      if (!save()) state.meals = previous;
+      else {
+        render(true);
+        toast('أُضيفت وجبتك إلى اليوم.');
+      }
+    }
+    if (name === 'food-unfavorite') {
+      const next = plan.plan.filter(item => item !== id);
+      changeFood({ favorites: plan.favorites.filter(item => item.id !== id), plan: next, bought: keepBought(next, plan.extras) });
+    }
+    if (name === 'food-target') {
+      const list = [['goalHigh', 'سعرات اليوم الأعلى كارب', 4500, 800], ['goalMedium', 'سعرات اليوم المتوسط كارب', 4500, 800],
+        ['protein', 'البروتين بالجرام', 300, 0], ['carbHigh', 'كارب اليوم الأعلى بالجرام', 600, 0],
+        ['carbMedium', 'كارب اليوم المتوسط بالجرام', 600, 0], ['fatHigh', 'دهون اليوم الأعلى بالجرام', 300, 0],
+        ['fatMedium', 'دهون اليوم المتوسط بالجرام', 300, 0]];
+      openModal('أهدافك الغذائية', `<form id="foodTargetForm"><div class="form-grid">
+        ${list.map(([key, label, max, min]) => `<label class="field">${label}<input name="${key}" type="number" min="${min}" max="${max}" required value="${getState().settings[key]}"></label>`).join('')}
+        </div><button class="btn primary block" type="submit">حفظ الأهداف</button></form>`);
+    }
+  }
+
+  function keepBought(plan, extras) {
+    const keep = new Set([...extras, ...plan.flatMap(id => findMeal(id)?.ingredients || [])]);
+    return get().bought.filter(item => keep.has(item));
+  }
+
+  const formIds = ['foodFiltersForm', 'foodGroceryForm', 'foodReviewForm', 'foodTargetForm'];
+  function submit(id, data) {
+    if (!formIds.includes(id)) return false;
+    if (id === 'foodFiltersForm') {
+      filters = { query: plainText(data.query, 100), minutes: ['5','10','15','30'].includes(data.minutes) ? data.minutes : '', pantry: parseItems(data.pantry) };
+      render(true);
+      document.getElementById('mealIdeas')?.scrollIntoView({ block: 'nearest' });
+    }
+    if (id === 'foodGroceryForm') {
+      const item = plainText(data.item, 80);
+      if (item) changeFood({ extras: [...new Set([...get().extras, item])] }, 'انضاف الصنف للمشتريات.');
+    }
+    if (id === 'foodReviewForm' && plainText(data.next, 220)) {
+      const review = Object.fromEntries(['worked', 'barrier', 'next'].map(key => [key, plainText(data[key], 220)]));
+      changeFood({ reviews: { ...get().reviews, [today()]: review } }, 'انحفظت مراجعتك.');
+    }
+    if (id === 'foodTargetForm') {
+      const bounds = { goalHigh: [800,4500], goalMedium: [800,4500], protein: [0,300], carbHigh: [0,600],
+        carbMedium: [0,600], fatHigh: [0,300], fatMedium: [0,300] };
+      if (Object.entries(bounds).some(([key, [min, max]]) => !validNumber(data[key], min, max))) return true;
+      const state = getState();
+      const previous = state.settings;
+      state.settings = { ...previous, ...Object.fromEntries(Object.keys(bounds).map(key => [key, Number(data[key])])) };
+      if (!save()) state.settings = previous;
+      else {
+        closeModal();
+        render(true);
+        toast('انحفظت أهدافك.');
+      }
+    }
+    return true;
+  }
+
+  function favoriteEntry(entry, data) {
+    const ingredients = parseItems(data.ingredients);
+    if (data.favorite !== 'on') return get().favorites;
+    const previous = get().favorites.find(item => item.name === entry.name && item.slot === entry.slot);
+    const item = { id: previous?.id || 'saved_' + Date.now() + '_' + Math.floor(Math.random() * 100000),
+      name: entry.name, slot: entry.slot, ingredients,
+      ...Object.fromEntries(Object.keys(numbers).map(key => [key, entry[key] ?? previous?.[key] ?? null])) };
+    return [...get().favorites.filter(meal => meal.id !== item.id), item];
+  }
+
+  return { view, review, actions, submit, favoriteEntry, ingredientCounts, choices };
+}
+
+window.FitMeals = { createMeals, restoreFood, defaults };
+})();

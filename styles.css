@@ -26,3 +26,35 @@
 
 /* Use the ORIGINAL vector W from Wejdan Brand/Logo/W in Figma. */
 .brand-symbol{position:relative;overflow:hidden}.brand-symbol .brand-logo-svg{display:block;width:35px;height:35px;object-fit:contain}.brand-symbol .brand-logo-fallback{display:none}.hero-art img{display:block;width:min(155px,22vw);height:auto;filter:drop-shadow(10px 12px 0 rgba(20,35,90,.15))}.hero-art i{z-index:1}@media(max-width:760px){.brand-symbol .brand-logo-svg{width:30px;height:30px}.hero-art img{width:80px}}
+
+/* Weekly plan and flexible food tracking */
+.feature-section{margin-block-start:18px}
+.feature-grid{align-items:start}
+.plan-hero{background:linear-gradient(135deg,var(--highlight),var(--surface) 72%);border-color:var(--stroke)}
+.plan-hero h3{font-size:clamp(19px,2vw,26px);margin-block:8px 16px}
+.feature-form{display:grid;gap:10px;margin-block-start:12px}
+.feature-form .form-grid{margin:0}
+.feature-form button:not(.block){justify-self:start}
+.plan-days,.plan-stages,.status-list{margin-block:12px;padding-inline-start:0}
+.status-list{list-style:none}
+.plan-days li,.plan-stages li{margin-inline-start:24px;padding-block:5px}
+.plan-days li[aria-current],.plan-stages li[aria-current]{font-weight:800;color:var(--brand-hover)}
+.plan-days .tag{margin-inline-start:5px}
+.fit-fieldset{border:1px solid var(--stroke);border-radius:14px;margin:12px 0;padding:8px 12px}
+.fit-check{display:flex;gap:10px;align-items:center;min-height:40px;cursor:pointer}
+.fit-check input{inline-size:18px;block-size:18px;accent-color:var(--brand);flex:none}
+.variant-options{margin-block:12px}
+#fitStartForm>.btn{margin-block:4px;margin-inline-end:5px}
+#fitScheduleForm>.btn{margin-block-start:10px}
+#starterClock{display:block;margin-block:12px;font-size:clamp(20px,4vw,32px)}
+.fit-stats>div{background:var(--page);border-radius:14px;padding:10px 14px;display:grid}
+.fit-stats strong{font-size:24px;color:var(--brand-hover)}
+.fit-stats span{font-size:12px;color:var(--muted)}
+.fit-cue-summary{display:flex;flex-wrap:wrap;gap:8px 24px;padding-inline-start:20px}
+.meal-list-item{border-block-end:1px solid var(--stroke);padding-block:12px;overflow-wrap:anywhere}
+.meal-list-item:last-child{border-block-end:0}
+.meal-list-item h3,.meal-list-item p{margin-block:4px}
+.meal-list-item .actions-row{margin-block-start:8px}
+.feature-grid summary,.feature-section summary{font-weight:750;cursor:pointer;min-height:36px}
+#mealIdeas{scroll-margin-block-start:90px}
+@media(max-width:420px){.fit-stats.grid.three{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.fit-stats>div{padding:8px}}
