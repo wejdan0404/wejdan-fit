@@ -175,7 +175,10 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
     const walkReady = Boolean(get().approvals.walk && !needsReview());
     const previous = get().sessions[dayOffset(date, -1)];
     const count = variant === 'short' ? 1 : 2;
-    const showNotes = session && session.activity === 'moves';
+    const sessionMoves = session?.activity === 'walk' ? ['walk'] : (session?.selected || []);
+    const sessionBlocked = session && !session.done && session.activity !== 'rest' &&
+      (needsReview() || !sessionMoves.length || sessionMoves.some(id => !get().approvals[id]));
+    const showNotes = session && session.activity === 'moves' && !sessionBlocked;
     return `${pageHeader('تماريني', 'ستة أيام بتقسيم ثابت ويوم تعافٍ، مع مساحة لتعديل مناسب لطاقتك.')}
     ${previous?.done && previous.activity !== 'rest' && previous.next === null && !previous.nextSymptoms ? `<div class="alert feature-section">
       <div>كيف كان جسمك اليوم بعد حصة أمس؟</div><button class="btn secondary small" data-action="fit-next" data-date="${dayOffset(date, -1)}">سجّلي استجابة اليوم التالي</button></div>` : ''}
@@ -185,8 +188,9 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
       ${index < 6 && !session ? `<div class="pills variant-options">${Object.entries(modes).map(([key, label]) =>
         `<button class="pill ${variant === key ? 'active' : ''}" data-action="fit-mode" data-id="${key}" aria-pressed="${variant === key}">${label}</button>`).join('')}</div>` : ''}
       <p>${day.limit}</p>
+      ${sessionBlocked ? '<p class="alert warn">الحصة موقوفة بسبب الإذن الحالي أو مراجعة الأعراض. تقدرين تسجّلين اللي سويتيه.</p>' : ''}
       ${session ? `<p class="subtle">${modes[variant]} · ${session.done ? 'سُجّلت' : 'بدأتِ الحصة'}${session.minutes === null ? '' : ' · ' + fmt(session.minutes) + ' دقيقة'}</p>
-        ${!session.done && session.until ? '<output class="timer-num num" id="starterClock" aria-label="الوقت المتبقي"></output>' : ''}
+        ${!session.done && session.until && !sessionBlocked ? '<output class="timer-num num" id="starterClock" aria-label="الوقت المتبقي"></output>' : ''}
         ${showNotes ? session.selected.map(id => `<p><strong>${movements[id]}</strong>${get().approvals[id] ? `<br>${esc(get().approvals[id])}` : ''}</p>`).join('') : ''}
         ${session.activity !== 'rest' ? `<button class="btn primary" data-action="fit-log">${session.done ? 'تعديل التسجيل' : 'إنهاء وتسجيل الحصة'}</button>` : ''}` :
         `<p class="subtle">${variant === 'full' ? 'استهدفي مدة جدولك ضمن ما وافق عليه المختص. الأيام ٥ و٦ أخف.' : variant === 'short' ? 'خمس دقائق كبداية اختيارية. تقدرين توقفين قبلها وتسجّلين اللي سويتيه.' : 'تقدرين تختارين الراحة أو مشيًا خفيفًا إذا كان مسموحًا لك.'}</p>
