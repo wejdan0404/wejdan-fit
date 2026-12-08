@@ -144,9 +144,13 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
   }
 
   function canAdvance() {
-    const latest = sessionEntries().find(([, entry]) => entry.activity === 'moves' && (!entry.done || entry.minutes !== 0))?.[1];
-    return Boolean(latest && latest.week === get().week && latest.done && latest.minutes > 0 &&
-      latest.before !== null && latest.after !== null && latest.next !== null && !worsened(latest) && !needsReview());
+    const date = today();
+    const latest = sessionEntries().find(([sessionDate, entry]) =>
+      sessionDate <= date && entry.activity === 'moves' && (!entry.done || entry.minutes !== 0));
+    if (!latest || latest[0] === date) return false;
+    const [, entry] = latest;
+    return entry.week === get().week && entry.done && entry.minutes > 0 &&
+      entry.before !== null && entry.after !== null && entry.next !== null && !worsened(entry) && !needsReview();
   }
 
   function approvedFor(day, variant) {
