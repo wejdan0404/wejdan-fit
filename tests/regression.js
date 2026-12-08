@@ -70,6 +70,17 @@ submit(env, 'fitApprovalForm', { id: 'glute', note: 'توجيه الحركة', c
 submit(env, 'fitStartForm', { activity: 'moves', 'move-glute': 'on' });
 submit(env, 'fitBeforeForm', { before: '2' });
 assert.equal(state().program.sessions[start].mode, 'short');
+assert.match(env.el('app').innerHTML, /id="starterClock"/);
+const startedSession = JSON.stringify(state().program.sessions[start]);
+click(env, 'fit-revoke', { id: 'glute' });
+assert.equal(state().program.approvals.glute, undefined);
+assert.equal(JSON.stringify(state().program.sessions[start]), startedSession, 'revocation preserves the session record');
+assert.doesNotMatch(env.el('app').innerHTML, /id="starterClock"|<p><strong>عصر عضلات المؤخرة جالسة/);
+assert.match(env.el('app').innerHTML, /تقدرين تسجّلين اللي سويتيه/);
+assert.match(env.el('app').innerHTML, /data-action="fit-log"/);
+const reopenedBlocked = makeEnv();
+click(reopenedBlocked, 'fit-open');
+assert.doesNotMatch(reopenedBlocked.el('app').innerHTML, /id="starterClock"/);
 assert.equal(state().program.sessions[start].until - state().program.sessions[start].startedAt, 300000);
 submit(env, 'fitLogForm', { minutes: '3', effort: '2', after: '3' });
 assert.equal(state().program.sessions[start].minutes, 3);
