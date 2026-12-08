@@ -90,6 +90,30 @@ assert.equal(state().program.sessions[start].minutes, 3, 'reordering keeps past 
 submit(env, 'fitReminderForm', { time: '18:30', badges: 'on' });
 assert.equal((env.routines.calendar().match(/RRULE:FREQ=WEEKLY/g) || []).length, 6);
 
+// Use a separate view of the saved state so the badge fixtures do not change the main log.
+const badgeEnv = makeEnv();
+const badgeProgram = badgeEnv.getState().program;
+const movement = badgeProgram.sessions[start];
+const recovery = badgeProgram.sessions[env.today()];
+badgeProgram.sessions = {
+  '2026-11-24': movement,
+  '2026-11-27': movement,
+  '2026-12-09': recovery,
+  '2026-12-20': movement
+};
+const returnBadge = /رجعتِ بعد انقطاع/;
+const startBadge = /أخذتِ خطوة هذا الأسبوع/;
+assert.doesNotMatch(badgeEnv.routines.progress(), returnBadge, 'old and future returns do not count this week');
+assert.doesNotMatch(badgeEnv.routines.progress(), startBadge, 'a recovery day is not a movement start');
+
+badgeProgram.sessions['2026-12-03'] = movement;
+assert.match(badgeEnv.routines.progress(), returnBadge, 'a return on the first day of the window can follow an older session');
+assert.match(badgeEnv.routines.progress(), startBadge);
+badgeProgram.badges = false;
+assert.doesNotMatch(badgeEnv.routines.progress(), returnBadge);
+assert.doesNotMatch(badgeEnv.routines.progress(), startBadge);
+assert.equal(Object.keys(badgeProgram.sessions).length, 5, 'hiding badges keeps the log');
+
 submit(env, 'mealForm', { name: 'invalid', date: env.today(), slot: 'غداء', cal: '-50' });
 assert.equal(state().meals.length, 0);
 submit(env, 'mealForm', { name: 'بيض وخبز', date: env.today(), slot: 'غداء', cal: '', favorite: 'on', ingredients: 'بيض، خبز' });

@@ -418,16 +418,18 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
 
   function progress() {
     const entries = sessionEntries();
-    const from = dayOffset(today(), -6);
-    const thisWeek = entries.filter(([date]) => date >= from && date <= today());
+    const to = today();
+    const from = dayOffset(to, -6);
+    const thisWeek = entries.filter(([date]) => date >= from && date <= to);
     const minutes = thisWeek.reduce((sum, [, e]) => sum + (e.minutes || 0), 0);
     const starts = thisWeek.filter(([, e]) => e.activity !== 'rest').length;
     const rests = thisWeek.filter(([, e]) => e.activity === 'rest').length;
-    const movementDates = entries.filter(([, e]) => e.activity !== 'rest');
-    const returned = movementDates.some(([date], i) => movementDates[i + 1] && dayNumber(date) - dayNumber(movementDates[i + 1][0]) >= 3);
+    const movementDates = entries.filter(([date, entry]) => date <= to && entry.activity !== 'rest').map(([date]) => date);
+    const returned = movementDates.some((date, i) => date >= from && movementDates[i + 1] &&
+      dayNumber(date) - dayNumber(movementDates[i + 1]) >= 3);
     return `<section class="card feature-section"><h2>حركتك في آخر ٧ أيام</h2>
       <div class="grid three fit-stats"><div><strong>${fmt(starts)}</strong><span>بدايات حركة</span></div><div><strong>${fmt(minutes)}</strong><span>دقيقة حركة</span></div><div><strong>${fmt(rests)}</strong><span>أيام تعافٍ</span></div></div>
-      ${get().badges ? `<div class="pills feature-section">${starts ? '<span class="tag good">أخذتِ خطوة هذا الأسبوع</span>' : ''}
+      ${get().badges && (starts || returned) ? `<div class="pills feature-section">${starts ? '<span class="tag good">أخذتِ خطوة هذا الأسبوع</span>' : ''}
         ${returned ? '<span class="tag good">رجعتِ بعد انقطاع</span>' : ''}</div>` : ''}
       <details class="feature-section"><summary>سجل الحركة والألم والجهد</summary>
       ${entries.length ? `<ul class="status-list">${entries.slice(0, 14).map(([date, entry]) => `<li class="entry"><div class="entry-main">
