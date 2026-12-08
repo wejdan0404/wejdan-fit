@@ -129,6 +129,18 @@ const checkReminder = expected => {
   reminderEnv.routines.tick();
   assert.equal(reminderToast.textContent.startsWith('موعد تذكير التمرين'), expected);
 };
+setReminderClock(13, 18, 29);
+reminderEnv.importJSON({ text: JSON.stringify({
+  settings: { setupComplete: true, startDate: '2026-12-14' },
+  weights: [], meals: [], workouts: {}
+}) });
+submit(reminderEnv, 'fitReminderForm', { time: '18:30' });
+setReminderClock(13, 18, 35);
+assert.match(reminderEnv.routines.calendar(), /DTSTART:20261214T183000/);
+assert.doesNotMatch(reminderEnv.routines.calendar(), /DTSTART:20261213T/);
+checkReminder(false);
+setReminderClock(14, 18, 30);
+checkReminder(true);
 setReminderClock(15, 18, 29);
 submit(reminderEnv, 'fitScheduleForm', { day: '0' });
 submit(reminderEnv, 'fitReminderForm', { time: '' });

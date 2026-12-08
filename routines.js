@@ -106,12 +106,12 @@ function restoreProgram(raw, validDate) {
 
 function createRoutines({ getState, today, dayOffset, prettyDate, validDate, validNumber, fmt, esc, pageHeader, save, render, navigate, toast, openModal, closeModal }) {
   const get = () => getState().program;
+  const planAnchor = () => get().anchor || { date: getState().settings.startDate, index: 0 };
   let mode = 'full';
   let lastReminder = '';
 
   function planDay(date = today()) {
-    const state = getState();
-    const anchor = get().anchor || { date: state.settings.startDate, index: 0 };
+    const anchor = planAnchor();
     return date < anchor.date ? 0 : cycle(anchor.index + dayNumber(date) - dayNumber(anchor.date));
   }
 
@@ -369,7 +369,7 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
     if (!get().reminder) return '';
     const now = new Date();
     const nowStamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
-    const anchor = get().anchor?.date || getState().settings.startDate;
+    const { date: anchor } = planAnchor();
     let date = anchor > today() ? anchor : today();
     if (date === today() && now.toTimeString().slice(0, 5) >= get().reminder) date = dayOffset(date, 1);
     const clock = get().reminder.replace(':', '') + '00';
@@ -410,7 +410,8 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
         'انتهت الخمس دقائق. سجّلي ما سويتيه.';
     }
     const reminder = get().reminder;
-    if (!reminder || entry || planDay(date) === 6 || lastReminder === date || document.visibilityState === 'hidden') return;
+    if (!reminder || entry || lastReminder === date || document.visibilityState === 'hidden') return;
+    if (date < planAnchor().date || planDay(date) === 6) return;
 
     const [hour, minute] = reminder.split(':').map(Number);
     const now = new Date();
