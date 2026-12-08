@@ -80,7 +80,20 @@ function homeView() {
         <button class="btn secondary" data-action="open-habit">سجّلي عاداتك</button></section>
     </div>`;
 }
-function weeklySnapshot(){const days=Array.from({length:7},(_,i)=>dayOffset(today(),-i));const from=days[6],to=days[0];const workouts=Object.entries(state.workouts).filter(([key,w])=>w?.finished&&key.slice(0,10)>=from&&key.slice(0,10)<=to).length;const meals=state.meals.filter(m=>m.date>=from&&m.date<=to).length;const walk=days.reduce((sum,d)=>sum+n(state.habits[d]?.walk),0);const sleep=days.map(d=>state.habits[d]?.sleep).filter(x=>validNumber(x,0,24));const avg=sleep.length?sleep.reduce((a,b)=>a+Number(b),0)/sleep.length:null;const weights=state.weights.filter(x=>validNumber(x.kg,25,350)&&x.date>=from&&x.date<=to).sort((a,b)=>a.date.localeCompare(b.date));return {from,to,workouts,meals,walk,avgSleep:avg,weightEntries:weights.length}}
+function weeklySnapshot() {
+  const to = today();
+  const days = Array.from({ length: 7 }, (_, i) => dayOffset(to, -i));
+  const from = days[6];
+  const workouts = Object.entries(state.workouts).filter(([key, workout]) =>
+    workout?.finished && key.slice(0, 10) >= from && key.slice(0, 10) <= to).length;
+  const meals = state.meals.filter(meal => meal.date >= from && meal.date <= to).length;
+  const walk = days.map(date => state.habits[date]?.walk).filter(value => validNumber(value, 0, 600));
+  const sleep = days.map(date => state.habits[date]?.sleep).filter(value => validNumber(value, 0, 24));
+  const walkTotal = walk.length ? walk.reduce((sum, value) => sum + Number(value), 0) : null;
+  const avgSleep = sleep.length ? sleep.reduce((sum, value) => sum + Number(value), 0) / sleep.length : null;
+  const weights = state.weights.filter(entry => validNumber(entry.kg, 25, 350) && entry.date >= from && entry.date <= to);
+  return { from, to, workouts, meals, walk: walkTotal, avgSleep, sleepDays: sleep.length, weightEntries: weights.length };
+}
 function progressView(){const weight=lastWeight(),loss=Math.max(0,n(state.settings.startWeight)-weight),progress=progressPct(),weights=state.weights.slice().sort((a,b)=>a.date.localeCompare(b.date)),act=activityDates().size,days=activeWeekDays(),hab=state.habits[today()]||{},completed=workoutFinished();return `${pageHeader('تقدّمك يستاهل الاحتفال','نقيس التقدم بإنجازاتك وصحتك وقوتك، مو برقم الميزان وحده.','YOUR JOURNEY')}
 <section class="grid four"><article class="card kpi"><div class="label">وزنك الحالي</div><div class="big"><span class="num">${weight ? fmt(weight,1) : '—'}</span> <small>كجم</small></div></article><article class="card kpi"><div class="label">التغير من البداية</div><div class="big"><span class="num">${state.settings.startWeight && weight ? fmt(loss,1) : '—'}</span> <small>كجم</small></div></article><article class="card kpi"><div class="label">إكمال حصص المقاومة</div><div class="big">${fmt(completed)} <small>حصة</small></div></article><article class="card kpi"><div class="label">أيام المتابعة</div><div class="big">${fmt(act)} <small>يوم</small></div></article></section>
 <section class="grid two" style="margin-top:19px;align-items:start"><article class="card"><div class="card-header"><h2>تطور الوزن</h2><span class="tag outline">${state.settings.targetWeight ? 'الهدف ' + fmt(state.settings.targetWeight) + ' كجم' : 'اختياري'}</span></div>${weightChart(weights)}<div class="soft-rule"></div><form id="weightForm"><div class="form-row"><label class="field">التاريخ<input type="date" name="date" required value="${today()}"/></label><label class="field">الوزن (كجم)<input type="number" name="kg" min="25" max="350" step="0.1" required placeholder="مثال: 79.5"/></label><button class="btn primary" type="submit">حفظ</button></div></form><p class="subtle">سجّلي وزنك عند رغبتك، ويفضل في ظروف قياس متشابهة. التذبذب اليومي طبيعي.</p></article>

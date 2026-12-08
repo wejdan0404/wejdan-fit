@@ -175,7 +175,8 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
     const counts = cues.map(([id, label]) => [label, Object.entries(get().cues)
       .filter(([date, selected]) => date >= stats.from && date <= stats.to && selected.includes(id)).length]).filter(([, count]) => count);
     return `<section class="card feature-section"><h2>مراجعة الأسبوع</h2>
-      <p class="subtle">آخر ٧ أيام · ${fmt(stats.meals)} وجبة مسجّلة · ${fmt(stats.walk)} دقيقة مشي في سجل العادات</p>
+      <p class="subtle">آخر ٧ أيام · ${fmt(stats.meals)} وجبة مسجّلة${stats.walk === null ? '' : ` · ${fmt(stats.walk)} دقيقة مشي في سجل العادات`}</p>
+      ${stats.sleepDays ? `<p class="subtle">متوسط النوم المسجّل ${fmt(stats.avgSleep, 1)} ساعة · الليالي المسجّلة ${fmt(stats.sleepDays)} من ٧</p>` : ''}
       ${counts.length ? `<ul class="fit-cue-summary">${counts.map(([label, count]) => `<li>${label} · ${fmt(count)} أيام</li>`).join('')}</ul>` : ''}
       ${latest.next ? `<p>خطوتك القادمة: <strong>${esc(latest.next)}</strong></p>` : ''}
       <form id="foodReviewForm" class="feature-form">
