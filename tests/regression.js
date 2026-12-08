@@ -44,7 +44,7 @@ function makeEnv() {
     'globalThis.test={getState:()=>state,handleClick,handleSubmit,today,importJSON,workoutHistory,nutrientCoverage,routines,food};init();})();'
   );
   vm.runInContext(app, context);
-  return { ...context.test, el };
+  return { ...context.test, el, document };
 }
 
 function submit(env, id, fields) {
@@ -121,7 +121,15 @@ assert.equal(state().foodPlan.cues[start].join(','), 'stressed', 'existing stres
 assert.match(env.food.view(), /<legend>الجوع والشبع<\/legend>/);
 assert.match(env.food.view(), /<legend>المزاج<\/legend>/);
 assert.match(env.food.view(), /data-id="calm" aria-pressed="false"/);
-click(env, 'food-cue', { id: 'calm' });
+const originalCue = { dataset: { id: 'calm' } };
+const renderedCue = { focus: () => { env.document.activeElement = renderedCue; } };
+const querySelector = env.document.querySelector;
+env.document.querySelector = selector => selector === 'button[data-action="food-cue"][data-id="calm"]'
+  ? renderedCue : querySelector(selector);
+env.document.activeElement = originalCue;
+env.food.actions('food-cue', originalCue);
+assert.equal(env.document.activeElement, renderedCue, 'focus follows the selected cue after rendering');
+env.document.querySelector = querySelector;
 click(env, 'food-cue', { id: 'stressed' });
 assert.match(env.food.view(), /data-id="calm" aria-pressed="true"/);
 assert.equal(makeEnv().getState().foodPlan.cues[env.today()].join(','), 'hungry,calm,stressed');

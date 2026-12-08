@@ -207,8 +207,13 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
     const plan = get();
     if (name === 'food-track' && nutritionModes.includes(id)) changeFood({ mode: id });
     if (name === 'food-cue' && cues.some(cue => cue[0] === id)) {
-      const entries = plan.cues[today()] || [];
-      changeFood({ cues: { ...plan.cues, [today()]: entries.includes(id) ? entries.filter(item => item !== id) : [...entries, id] } });
+      const date = today();
+      const entries = plan.cues[date] || [];
+      const next = entries.includes(id) ? entries.filter(item => item !== id) : [...entries, id];
+      const wasFocused = document.activeElement === button;
+      if (changeFood({ cues: { ...plan.cues, [date]: next } }) && wasFocused) {
+        document.querySelector(`button[data-action="food-cue"][data-id="${id}"]`)?.focus({ preventScroll: true });
+      }
     }
     if (name === 'food-idea' && findMeal(id)) mealModal(findMeal(id));
     if (name === 'food-plan' && findMeal(id)) {
