@@ -57,6 +57,7 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
   let filters = { query: '', minutes: '', pantry: [] };
   const definitions = () => [...mealIdeas, ...get().favorites];
   const findMeal = id => definitions().find(meal => meal.id === id);
+  const hasLoggedCalories = meal => validNumber(meal.cal, 0, numbers.cal);
 
   function changeFood(update, message, dismiss = false) {
     const state = getState();
@@ -107,7 +108,7 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
         ${calories ? nutritionNumbers(meals) : ''}
         ${meals.length ? `<ul class="status-list feature-section">${meals.map(meal => `<li class="entry">
           <div class="entry-main"><strong>${esc(meal.name)}</strong><span>${esc(meal.slot)}
-          ${calories ? ' · ' + (meal.cal == null ? 'السعرات غير مسجّلة' : fmt(meal.cal) + ' سعرة') : ''}</span></div>
+          ${calories ? ' · ' + (hasLoggedCalories(meal) ? fmt(meal.cal) + ' سعرة' : 'السعرات غير مسجّلة') : ''}</span></div>
           <button class="btn-plain" data-action="delete-meal" data-id="${esc(meal.id)}">حذف</button></li>`).join('')}</ul>` : ''}
       </section>
       <div class="grid two feature-grid feature-section">
@@ -159,10 +160,17 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
     const t = targets();
     const sum = nutrientTotal();
     const coverage = nutrientCoverage();
+    const calorieMeals = meals.filter(hasLoggedCalories);
+    const calorieCount = calorieMeals.length;
+    const calorieSum = fmt(calorieMeals.reduce((total, meal) => total + Number(meal.cal), 0));
+    const partial = calorieCount > 0 && calorieCount < meals.length;
+    const calorieLabel = partial ? calorieSum + ' سعرة · سجل جزئي' : calorieSum + ' / ' + fmt(t.cal) + ' سعرة';
     return `<div class="feature-section"><div class="pills">
       ${[['high', 'أعلى كارب'], ['medium', 'متوسط كارب']].map(([id, label]) =>
         `<button class="pill ${foodType() === id ? 'active' : ''}" data-food-mode="${id}" aria-pressed="${foodType() === id}">${label}</button>`).join('')}</div>
-      <div class="metric-row"><span>السعرات المسجّلة</span><strong>${!meals.length ? '—' : fmt(sum.cal) + (coverage.cal ? '' : ' · سجل جزئي')} / ${fmt(t.cal)} سعرة</strong></div>
+      <div class="metric-row"><span>السعرات المسجّلة</span><strong>${calorieCount ? calorieLabel : 'غير مسجّلة'}</strong></div>
+      ${partial ? `<p class="subtle">وجبات بسعرات مسجّلة · ${fmt(calorieCount)} من ${fmt(meals.length)}</p>` : ''}
+      ${!calorieCount || partial ? `<p class="subtle">الهدف اليومي ${fmt(t.cal)} سعرة</p>` : ''}
       ${[['protein', 'بروتين', 'p'], ['carbs', 'كارب', 'c'], ['fat', 'دهون', 'f']].map(([key, label, target]) =>
         `<div class="metric-row"><span>${label}</span><strong>${coverage[key] ? fmt(sum[key], 1) + ' / ' + fmt(t[target]) + ' جم' : 'غير مكتمل'}</strong></div>`).join('')}
       <p class="subtle">الأهداف قابلة للتعديل حسب احتياجك. الأرقام المسجلة من مدخلاتك وملصقات المنتجات.</p></div>`;

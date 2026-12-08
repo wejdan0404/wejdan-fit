@@ -95,6 +95,28 @@ assert.equal(state().meals.length, 0);
 submit(env, 'mealForm', { name: 'بيض وخبز', date: env.today(), slot: 'غداء', cal: '', favorite: 'on', ingredients: 'بيض، خبز' });
 assert.equal(state().meals[0].cal, null);
 assert.equal(env.nutrientCoverage().cal, false);
+// Render a separate view so nutrition fixtures do not affect the saved-meal tests.
+const calorieEnv = makeEnv();
+const calorieState = calorieEnv.getState();
+calorieState.foodPlan.mode = 'calories';
+const calorieRow = () => calorieEnv.food.view().match(/السعرات المسجّلة<\/span><strong>([^<]+)<\/strong>/)[1];
+const formatCount = value => value.toLocaleString('ar-SA');
+assert.equal(calorieRow(), 'غير مسجّلة', 'a meal logged without calories is not a measured zero');
+
+const recordedMeal = { ...calorieState.meals[0], id: 'synthetic-recorded', cal: 0 };
+calorieState.meals.push(recordedMeal);
+assert.equal(calorieRow(), formatCount(0) + ' سعرة · سجل جزئي');
+assert.ok(calorieEnv.food.view().includes('وجبات بسعرات مسجّلة · ' + formatCount(1) + ' من ' + formatCount(2)));
+
+recordedMeal.cal = 240;
+assert.equal(calorieRow(), formatCount(240) + ' سعرة · سجل جزئي');
+calorieState.meals.shift();
+assert.match(calorieRow(), new RegExp('^' + formatCount(240) + ' / .+ سعرة$'));
+calorieState.meals = [];
+assert.equal(calorieRow(), 'غير مسجّلة');
+calorieState.foodPlan.mode = 'habits';
+assert.doesNotMatch(calorieEnv.food.view(), /السعرات المسجّلة<\/span>/);
+
 const saved = state().foodPlan.favorites[0];
 click(env, 'food-repeat', { id: saved.id });
 assert.equal(state().meals.length, 2);
