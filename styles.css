@@ -58,3 +58,38 @@
 .feature-grid summary,.feature-section summary{font-weight:750;cursor:pointer;min-height:36px}
 #mealIdeas{scroll-margin-block-start:90px}
 @media(max-width:420px){.fit-stats.grid.three{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.fit-stats>div{padding:8px}}
+
+.habit-month {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+}
+.habit-month li {
+  min-width: 0;
+  padding: 5px;
+  border: 1px solid var(--stroke);
+  border-radius: 10px;
+  background: var(--page);
+  text-align: center;
+}
+.habit-month li span { display: block; font-weight: 700; }
+.habit-month li small { display: block; color: var(--muted); font-size: 0.68rem; line-height: 1.35; }
+.habit-month li[data-status="movement"] { border-color: var(--success); background: var(--success-light); }
+.habit-month li[data-status="rest"] { background: var(--blue-pale); }
+.habit-month li[data-status="planned"] { border-style: dashed; }
+.habit-month li[data-status="started"] { background: var(--warn-light); }
+.movement-option + .movement-option { padding-top: 9px; border-top: 1px solid var(--stroke); }
+.movement-audio { display: block; width: min(100%, 340px); margin-block: 8px; }
+.meal-photo { display: block; width: min(100%, 180px); max-height: 160px; object-fit: contain; border-radius: 12px; }
+.meal-thumbnail { width: 56px; height: 56px; flex: 0 0 56px; object-fit: cover; }
+#savedOrderTitle { scroll-margin-top: 100px; }
+.modal .fit-fieldset { min-inline-size: 0; }
+.modal .fit-fieldset .field { margin-bottom: 8px; }
+@media (max-width: 480px) {
+  .habit-month { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+  .habit-month li { padding-inline: 2px; }
+  .habit-month li small { font-size: 0.58rem; }
+}
