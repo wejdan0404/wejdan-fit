@@ -361,7 +361,7 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
         <label class="fit-check"><input type="checkbox" name="badges" ${get().badges ? 'checked' : ''}> أظهري شاراتي الشخصية</label>
         <button class="btn primary small" type="submit">حفظ التفضيلات</button>
       </form>
-      ${get().reminder ? '<p class="subtle">يظهر التنبيه داخل التطبيق وهو مفتوح. للتنبيه وهو مغلق، استوردي المواعيد إلى تطبيق تقويم يدعم التنبيهات. إذا عدّلتِ وقتك أو أيامك لاحقًا، احذفي المواعيد القديمة من التقويم قبل استيراد الجديدة.</p><button class="btn outline small" data-action="fit-calendar">تنزيل مواعيد التقويم</button>' : ''}
+      ${get().reminder ? '<p class="subtle">يظهر التذكير وأنتِ على شاشة التطبيق في أول ٣٠ دقيقة من الموعد. للتنبيه وهو مغلق، استوردي المواعيد إلى تطبيق تقويم يدعم التنبيهات. إذا عدّلتِ وقتك أو أيامك لاحقًا، احذفي المواعيد القديمة من التقويم قبل استيراد الجديدة.</p><button class="btn outline small" data-action="fit-calendar">تنزيل مواعيد التقويم</button>' : ''}
     </section>`;
   }
 
@@ -409,11 +409,16 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
       timer.textContent = left ? Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') :
         'انتهت الخمس دقائق. سجّلي ما سويتيه.';
     }
-    if (get().reminder && !entry && planDay() !== 6 && lastReminder !== date &&
-      new Date().toTimeString().slice(0, 5) === get().reminder) {
-      lastReminder = date;
-      toast('موعدك مع الحركة. حتى خمس دقائق تكفي للبداية.');
-    }
+    const reminder = get().reminder;
+    if (!reminder || entry || planDay(date) === 6 || lastReminder === date || document.visibilityState === 'hidden') return;
+
+    const [hour, minute] = reminder.split(':').map(Number);
+    const now = new Date();
+    const elapsed = (now.getHours() - hour) * 60 + now.getMinutes() - minute;
+    if (elapsed < 0 || elapsed >= 30 || needsReview()) return;
+
+    lastReminder = date;
+    toast('موعد تذكير التمرين. افتحي خطة اليوم وشوفي الخيارات المتاحة.');
   }
 
   function progress() {
