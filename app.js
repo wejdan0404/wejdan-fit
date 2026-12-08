@@ -125,18 +125,21 @@ function ingredientRow(){const i=++ingredientRowCount;return `<div class="ingred
 function ingredientModal(){ingredientRowCount=0;openModal('حاسبة مقادير الوجبة',`<p class="muted">أدخلي وزن كل مكوّن وقيمته لكل 100 جم من الملصق أو مصدر موثوق. الناتج تقدير يعتمد على مدخلاتك، وليس تحليلًا تلقائيًا للطعام.</p><div class="alert warn" style="margin-bottom:15px">راجعي ملصقات المكونات إذا عندك حساسية غذائية.</div><div id="ingredientRows">${ingredientRow()}</div><div class="actions-row" style="margin-top:12px"><button class="btn secondary small" type="button" data-action="ingredient-add">+ مكوّن آخر</button><button class="btn outline small" type="button" data-action="ingredient-calculate">احسبي الإجمالي</button></div><div id="ingredientResult" role="status" aria-live="polite" class="ingredient-result" hidden></div><button class="btn primary block" style="margin-top:18px" type="button" data-action="ingredient-to-meal">سجّلي الناتج كوجبة</button>`)}
 function ingredientTotal(){const rows=Array.from(document.querySelectorAll('.ingredient-row'));if(!rows.length){toast('أضيفي مكونًا واحدًا على الأقل');return null}const out={name:[],cal:0,protein:0,carbs:0,fat:0,known:{protein:true,carbs:true,fat:true}};for(const row of rows){const get=k=>row.querySelector(`[data-ingredient="${k}"]`)?.value??'';const grams=get('grams'),cal=get('cal'),name=get('name').trim();if(!name||!validNumber(grams,0.1,10000)||!validNumber(cal,0,900)){toast('أدخلي اسم كل مكون ووزنه وسعراته لكل 100 جم');return null}const w=Number(grams)/100;out.name.push(name);out.cal+=w*Number(cal);for(const key of ['protein','carbs','fat']){const v=get(key);if(v===''){out.known[key]=false;continue}if(!validNumber(v,0,100)){toast('راجعي قيم الماكروز: لكل 100 جم، من 0 إلى 100');return null}out[key]+=w*Number(v)}}if(out.cal>4000){toast('الإجمالي أكبر من 4000 سعرة؛ راجعي المقادير');return null}out.ingredients=out.name.slice();out.name=out.name.join("، ");out.cal=Math.round(out.cal);for(const k of ['protein','carbs','fat'])out[k]=out.known[k]?Math.round(out[k]*10)/10:null;return out}
 function ingredientPreview(){const t=ingredientTotal();if(!t)return null;const node=document.getElementById('ingredientResult');if(node){node.hidden=false;node.textContent=`الوجبة: ${t.cal} سعرة · بروتين ${t.protein===null?'غير مكتمل':t.protein+' جم'} · كارب ${t.carbs===null?'غير مكتمل':t.carbs+' جم'} · دهون ${t.fat===null?'غير مكتمل':t.fat+' جم'}`;}return t}
-function mealModal(idea = null, calculated = null) {
+function mealModal(idea = null, calculated = null, { editSaved = false } = {}) {
   const item = calculated || idea || {};
   const countNutrition = state.foodPlan.mode === 'calories';
-  openModal('سجّلي وجبتك', `<form id="mealForm" class="feature-form">
-    <div class="form-grid"><label class="field">التاريخ<input type="date" name="date" required value="${today()}"></label>
-    <label class="field">نوع الوجبة<select name="slot">${['فطور', 'غداء', 'عشاء', 'سناك', 'وجبة 1', 'وجبة 2', 'سناك اختياري'].map(slot =>
-      `<option ${item.slot === slot ? 'selected' : ''}>${slot}</option>`).join('')}</select></label></div>
+  const slots = ['فطور', 'غداء', 'عشاء', 'سناك', 'وجبة 1', 'وجبة 2', 'سناك اختياري'];
+  if (editSaved && item.slot && !slots.includes(item.slot)) slots.push(item.slot);
+  openModal(editSaved ? 'عدّلي الوجبة المحفوظة' : 'سجّلي وجبتك', `<form id="${editSaved ? 'savedMealForm' : 'mealForm'}" class="feature-form">
+    ${editSaved ? `<input type="hidden" name="favoriteId" value="${esc(item.id)}">` : ''}
+    <div class="form-grid">${editSaved ? '' : `<label class="field">التاريخ<input type="date" name="date" required value="${today()}"></label>`}
+    <label class="field">نوع الوجبة<select name="slot">${slots.map(slot =>
+      `<option ${item.slot === slot ? 'selected' : ''}>${esc(slot)}</option>`).join('')}</select></label></div>
     <label class="field">اسم الوجبة<input name="name" maxlength="100" required value="${esc(item.name || '')}"></label>
     ${countNutrition ? `<div class="form-grid">${[['cal','السعرات',4000],['protein','بروتين (جم)',300],['carbs','كارب (جم)',600],['fat','دهون (جم)',300]]
       .map(([key, label, max]) => `<label class="field">${label}<input type="number" name="${key}" min="0" max="${max}" step="any" inputmode="decimal" value="${esc(item[key] ?? '')}" placeholder="اختياري"></label>`).join('')}</div>` :
       ['cal','protein','carbs','fat'].map(key => `<input type="hidden" name="${key}" value="${esc(item[key] ?? '')}">`).join('')}
-    <label class="fit-check"><input type="checkbox" name="favorite"> احفظيها ضمن وجباتي</label>
+    ${editSaved ? '' : '<label class="fit-check"><input type="checkbox" name="favorite"> احفظيها ضمن وجباتي</label>'}
     <label class="field">المكونات لحفظها مع الوجبة (اختياري)<textarea name="ingredients" maxlength="450" placeholder="افصلي بين الأصناف بفاصلة">${esc(Array.isArray(item.ingredients) ? item.ingredients.join('، ') : '')}</textarea></label>
     <button class="btn primary block" type="submit">حفظ الوجبة</button>
   </form>`);
@@ -264,18 +267,19 @@ function handleSubmit(e){
  const d=Object.fromEntries(new FormData(form).entries());
  if(e.submitter?.name)d[e.submitter.name]=e.submitter.value;
  if(routines.submit(form.id,d)||food.submit(form.id,d))return;
- if(form.id==='mealForm'){
+ if(form.id==='mealForm'||form.id==='savedMealForm'){
+  const editSaved = form.id === 'savedMealForm';
   const bounds = { cal: 4000, protein: 300, carbs: 600, fat: 300 };
-  if (!d.name?.trim() || !validDate(d.date) ||
+  if (!d.name?.trim() || (!editSaved && !validDate(d.date)) ||
       Object.entries(bounds).some(([key, max]) => d[key] != null && d[key] !== '' && !validNumber(d[key], 0, max))) {
-    toast('راجعي تاريخ الوجبة والقيم المدخلة');
+    toast(editSaved ? 'راجعي اسم الوجبة والقيم المدخلة' : 'راجعي تاريخ الوجبة والقيم المدخلة');
     return;
   }
-  const entry = { id: 'meal_' + Date.now() + '_' + Math.floor(Math.random() * 100000), date: d.date,
-    slot: String(d.slot || 'وجبة').slice(0, 40), name: d.name.trim().slice(0, 100),
+  const entry = { slot: String(d.slot || 'وجبة').slice(0, 40), name: d.name.trim().slice(0, 100),
     ...Object.fromEntries(Object.keys(bounds).map(key => [key, d[key] == null || d[key] === '' ? null : Number(d[key])])) };
+  if (editSaved) return food.updateFavorite(d.favoriteId, entry, d.ingredients);
   const previous = state.foodPlan;
-  state.meals.push(entry);
+  state.meals.push({ ...entry, id: 'meal_' + Date.now() + '_' + Math.floor(Math.random() * 100000), date: d.date });
   state.foodPlan = { ...previous, favorites: food.favoriteEntry(entry, d) };
   if(!save()) {
     state.meals.pop();
