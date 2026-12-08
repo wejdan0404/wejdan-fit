@@ -144,9 +144,9 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
   }
 
   function canAdvance() {
-    const latest = sessionEntries().find(([, entry]) => entry.activity === 'moves');
-    return latest && latest[1].week === get().week && latest[1].done && latest[1].before !== null &&
-      latest[1].after !== null && latest[1].next !== null && !worsened(latest[1]) && !needsReview();
+    const latest = sessionEntries().find(([, entry]) => entry.activity === 'moves' && (!entry.done || entry.minutes !== 0))?.[1];
+    return Boolean(latest && latest.week === get().week && latest.done && latest.minutes > 0 &&
+      latest.before !== null && latest.after !== null && latest.next !== null && !worsened(latest) && !needsReview());
   }
 
   function approvedFor(day, variant) {
@@ -203,7 +203,7 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
         <details><summary>أهداف الأسابيع الـ٢٤</summary><ol class="plan-stages">${stages.map((stage, i) => `<li ${i + 1 === get().week ? 'aria-current="step"' : ''}>${stage}</li>`).join('')}</ol></details>
         <div class="actions-row feature-section">${get().week > 1 ? '<button class="btn outline small" data-action="fit-week" data-id="-1">ارجعي أسبوعًا</button>' : ''}
         ${get().week < stages.length ? `<button class="btn secondary small" data-action="fit-week" data-id="1" ${canAdvance() ? '' : 'disabled'}>الأسبوع التالي</button>` : ''}</div>
-        ${get().week < stages.length && !canAdvance() ? '<p class="subtle">لتسجيل الانتقال، يلزم تسجيل آخر حصة حركة مقرّة واستجابة الألم قبلها وبعدها واليوم التالي، مع استقرار الأعراض.</p>' : ''}
+        ${get().week < stages.length && !canAdvance() ? '<p class="subtle">لتسجيل الانتقال، سجّلي مدة الحركة الفعلية في حصة مقرّة لهذا الأسبوع واستجابة الألم قبلها وبعدها وفي اليوم التالي، مع استقرار الأعراض.</p>' : ''}
       </section>
       <section class="card"><h2>أيام الأسبوع</h2><ol class="plan-days">${days.map((item, i) =>
         `<li ${i === index ? 'aria-current="step"' : ''}>${item.title} ${i === index ? '<span class="tag">اليوم</span>' : ''}</li>`).join('')}</ol>
