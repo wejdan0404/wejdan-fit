@@ -188,22 +188,34 @@ function ingredientTotal() {
     components.push({ name: name.slice(0, 70), grams: Number(grams), cal: Number(cal),
       ...Object.fromEntries(macros.map(([key, value]) => [key, value ? Number(value) : null])) });
   }
-  const totals = Object.fromEntries(['cal', 'protein', 'carbs', 'fat'].map(key => [key,
-    components.some(item => item[key] === null) ? null :
-      Math.round(components.reduce((sum, item) => sum + item[key] * item.grams / 100, 0) * 10) / 10]));
   const ingredients = components.map(item => item.name);
-  return { ...totals, name: ingredients.join('، ').slice(0, 100), ingredients, components };
+  return { ...ingredientNutrition(components), name: ingredients.join('، ').slice(0, 100), ingredients, components };
+}
+
+function ingredientNutrition(components, servings = 1) {
+  return Object.fromEntries(['cal', 'protein', 'carbs', 'fat'].map(key => {
+    if (components.some(item => item[key] === null)) return [key, null];
+    const total = components.reduce((sum, item) => sum + item[key] * item.grams / 100, 0);
+    return [key, Math.round(total * 10 / servings) / 10];
+  }));
 }
 
 function ingredientPreview() {
-  const total = ingredientTotal();
-  const field = document.querySelector('#ingredientForm [name="servings"]');
   const node = document.getElementById('ingredientResult');
-  if (total && node) {
-    node.hidden = false;
-    node.textContent = 'الإجمالي: ' + fmt(total.cal, 1) + ' سعرة' +
-      (field && validNumber(field.value, 1, 100) ? ' · الحصة: ' + fmt(total.cal / Number(field.value), 1) + ' سعرة تقريبًا' : '');
-  }
+  const total = ingredientTotal();
+  if (!node) return total;
+  node.hidden = !total;
+  if (!total) return null;
+  const field = document.querySelector('#ingredientForm [name="servings"]');
+  const servings = Number(field?.value);
+  const describe = ({ cal, protein, carbs, fat }) => {
+    const grams = value => value === null ? 'غير مكتمل' : fmt(value, 1) + ' جم';
+    return `${fmt(cal, 1)} سعرة · بروتين ${grams(protein)} · كارب ${grams(carbs)} · دهون ${grams(fat)}`;
+  };
+  node.innerHTML = `<div>الإجمالي: ${describe(total)}</div>` +
+    (Number.isInteger(servings) && servings >= 1 && servings <= 100
+      ? `<div>الحصة تقريبًا: ${describe(ingredientNutrition(total.components, servings))}</div>`
+      : '');
   return total;
 }
 

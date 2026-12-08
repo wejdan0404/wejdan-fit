@@ -17,6 +17,7 @@ class Clock extends Date {
 
 function makeEnv() {
   const elements = new Map();
+  const ingredientRows = [];
   const el = id => {
     if (!elements.has(id)) elements.set(id, {
       innerHTML: '', textContent: '', value: '', style: {}, dataset: {},
@@ -28,7 +29,8 @@ function makeEnv() {
   const window = { scrollY: 0, matchMedia: () => ({ matches: true }), addEventListener() {}, scrollTo() {} };
   const document = {
     getElementById: el,
-    querySelector() { return { content: '' }; },
+    querySelector(selector) { return selector === '#ingredientForm [name="servings"]' ? el('recipeServings') : { content: '' }; },
+    querySelectorAll(selector) { return selector === '.ingredient-row' ? ingredientRows : []; },
     addEventListener() {},
     body: { style: {} }, documentElement: { dataset: {} }
   };
@@ -44,7 +46,7 @@ function makeEnv() {
     'globalThis.test={getState:()=>state,handleClick,handleSubmit,today,importJSON,workoutHistory,nutrientCoverage,routines,food,mealTools,habitTools};init();})();'
   );
   vm.runInContext(app, context);
-  return { ...context.test, el };
+  return { ...context.test, el, ingredientRows };
 }
 
 function submit(env, id, fields) {
@@ -133,6 +135,21 @@ const personal = makeEnv();
 const personalState = personal.getState;
 const personalDate = personal.today();
 click(personal, 'food-track', { id: 'calories' });
+
+const ingredients = { name: 'أرز', grams: '800', cal: '160', protein: '2', carbs: '', fat: '0' };
+personal.ingredientRows.push({ querySelector: selector => ({ value: ingredients[selector.split('"')[1]] }) });
+const preview = personal.el('ingredientResult');
+click(personal, 'ingredient-calculate');
+assert.equal(preview.hidden, false);
+assert.match(preview.innerHTML, /بروتين ١٦ جم · كارب غير مكتمل · دهون ٠ جم/);
+assert.doesNotMatch(preview.innerHTML, /الحصة/);
+personal.el('recipeServings').value = '4';
+click(personal, 'ingredient-calculate');
+assert.match(preview.innerHTML, /الحصة تقريبًا: ٣٢٠ سعرة · بروتين ٤ جم · كارب غير مكتمل · دهون ٠ جم/);
+ingredients.grams = '';
+click(personal, 'ingredient-calculate');
+assert.equal(preview.hidden, true, 'invalid input hides the previous calculation');
+
 submit(personal, 'mealtool-split', { name0: 'بيض', name1: 'كبسة', name2: 'ساندويتش', name3: 'تمر',
   share0: '25', share1: '40', share2: '25', share3: '10' });
 assert.equal(personalState().mealTools.split[1].share, 40);
