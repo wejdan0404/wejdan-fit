@@ -113,6 +113,24 @@ submit(env, 'foodReviewForm', { worked: 'وجبة جاهزة', next: 'أجهّز
 assert.equal(makeEnv().getState().foodPlan.reviews[env.today()].next, 'أجهّز الخيار');
 assert.equal(makeEnv().getState().meals.length, 2);
 
+const previousCueBackup = JSON.stringify({ ...state(), foodPlan: { ...state().foodPlan,
+  cues: { '2026-12-02': ['happy'], [start]: ['stressed'], [env.today()]: ['hungry'] }
+} });
+env.importJSON({ text: previousCueBackup });
+assert.equal(state().foodPlan.cues[start].join(','), 'stressed', 'existing stress selections remain in the mood group');
+assert.match(env.food.view(), /<legend>الجوع والشبع<\/legend>/);
+assert.match(env.food.view(), /<legend>المزاج<\/legend>/);
+assert.match(env.food.view(), /data-id="calm" aria-pressed="false"/);
+click(env, 'food-cue', { id: 'calm' });
+click(env, 'food-cue', { id: 'stressed' });
+assert.match(env.food.view(), /data-id="calm" aria-pressed="true"/);
+assert.equal(makeEnv().getState().foodPlan.cues[env.today()].join(','), 'hungry,calm,stressed');
+assert.match(env.food.review(), new RegExp(`متوترة · ${new Intl.NumberFormat('ar-SA').format(2)}`));
+assert.match(env.food.review(), /هادية/);
+assert.doesNotMatch(env.food.review(), /مبسوطة/, 'weekly mood summary excludes entries older than seven days');
+click(env, 'food-cue', { id: 'calm' });
+assert.equal(state().foodPlan.cues[env.today()].join(','), 'hungry,stressed', 'removing a mood keeps hunger selected');
+
 const backup = JSON.stringify(state());
 env.importJSON({ text: backup });
 assert.equal(state().meals.length, 2, 'new backups accept meals without calories');
