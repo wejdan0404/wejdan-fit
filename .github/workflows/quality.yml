@@ -17,7 +17,8 @@ jobs:
       - name: JavaScript syntax
         run: |
           node --check app.js
-          node --check fit-data.js
+          node --check routines.js
+          node --check meals.js
           node --check sw.js
       - name: App regression tests
         run: node tests/regression.js
