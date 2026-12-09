@@ -95,6 +95,40 @@ assert.equal(state().meals.length, 0);
 submit(env, 'mealForm', { name: 'بيض وخبز', date: env.today(), slot: 'غداء', cal: '', favorite: 'on', ingredients: 'بيض، خبز' });
 assert.equal(state().meals[0].cal, null);
 assert.equal(env.nutrientCoverage().cal, false);
+// Render a separate view so nutrition fixtures do not affect the saved-meal tests.
+const calorieEnv = makeEnv();
+const calorieState = calorieEnv.getState();
+calorieState.foodPlan.mode = 'calories';
+const calorieRow = () => calorieEnv.food.view().match(/السعرات المسجّلة<\/span><strong>([^<]+)<\/strong>/)[1];
+const formatCount = value => value.toLocaleString('ar-SA');
+assert.equal(calorieRow(), 'غير مسجّلة', 'a meal logged without calories is not a measured zero');
+
+const recordedMeal = { ...calorieState.meals[0], id: 'synthetic-recorded', cal: 0 };
+calorieState.meals.push(recordedMeal);
+assert.equal(calorieRow(), formatCount(0) + ' سعرة · سجل جزئي');
+assert.ok(calorieEnv.food.view().includes('وجبات بسعرات مسجّلة · ' + formatCount(1) + ' من ' + formatCount(2)));
+
+recordedMeal.cal = 240;
+assert.equal(calorieRow(), formatCount(240) + ' سعرة · سجل جزئي');
+calorieState.meals.shift();
+assert.match(calorieRow(), new RegExp('^' + formatCount(240) + ' / .+ سعرة$'));
+calorieState.meals = [];
+assert.equal(calorieRow(), 'غير مسجّلة');
+const legacyMeal = { ...recordedMeal, cal: ' ', protein: '', carbs: false, fat: 0 };
+calorieState.meals = [legacyMeal];
+assert.equal(calorieRow(), 'غير مسجّلة', 'a blank legacy value is not a measured zero');
+assert.equal(calorieEnv.nutrientCoverage().protein, false);
+assert.equal(calorieEnv.nutrientCoverage().carbs, false);
+assert.equal(calorieEnv.nutrientCoverage().fat, true);
+legacyMeal.cal = '0';
+legacyMeal.protein = '12.5';
+legacyMeal.carbs = 601;
+assert.match(calorieRow(), new RegExp('^' + formatCount(0) + ' / .+ سعرة$'));
+assert.equal(calorieEnv.nutrientCoverage().protein, true);
+assert.equal(calorieEnv.nutrientCoverage().carbs, false);
+calorieState.foodPlan.mode = 'habits';
+assert.doesNotMatch(calorieEnv.food.view(), /السعرات المسجّلة<\/span>/);
+
 const saved = state().foodPlan.favorites[0];
 click(env, 'food-repeat', { id: saved.id });
 assert.equal(state().meals.length, 2);
