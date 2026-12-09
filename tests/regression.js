@@ -317,10 +317,12 @@ calorieState.meals.push(recordedMeal);
 assert.equal(calorieRow(), formatCount(0) + ' سعرة · سجل جزئي');
 assert.ok(calorieEnv.food.view().includes('وجبات بسعرات مسجّلة · ' + formatCount(1) + ' من ' + formatCount(2)));
 
+assert.match(calorieEnv.food.view(), /يظهر بعد إكمال تسجيل السعرات/);
 recordedMeal.cal = 240;
 assert.equal(calorieRow(), formatCount(240) + ' سعرة · سجل جزئي');
 calorieState.meals.shift();
-assert.match(calorieRow(), new RegExp('^' + formatCount(240) + ' / .+ سعرة$'));
+assert.equal(calorieRow(), formatCount(240) + ' سعرة');
+assert.match(calorieEnv.food.view(), /الباقي من الهدف<\/span><strong>[^<]+ سعرة<\/strong>/);
 calorieState.meals = [];
 assert.equal(calorieRow(), 'غير مسجّلة');
 const legacyMeal = { ...recordedMeal, cal: ' ', protein: '', carbs: false, fat: 0 };
@@ -332,7 +334,7 @@ assert.equal(calorieEnv.nutrientCoverage().fat, true);
 legacyMeal.cal = '0';
 legacyMeal.protein = '12.5';
 legacyMeal.carbs = 601;
-assert.match(calorieRow(), new RegExp('^' + formatCount(0) + ' / .+ سعرة$'));
+assert.equal(calorieRow(), formatCount(0) + ' سعرة');
 assert.equal(calorieEnv.nutrientCoverage().protein, true);
 assert.equal(calorieEnv.nutrientCoverage().carbs, false);
 calorieState.foodPlan.mode = 'habits';
@@ -739,3 +741,21 @@ assert.equal(loadedPersonal.habitTools.experiments[0].result, 'keep');
 assert.equal(Object.values(loadedPersonal.habitTools.experiments[0].logs)[0], 'helped');
 assert.match(resumed.habitTools.progress(), /أجهز ملابسي/);
 console.log('PASS: meal tools, coverage, recipes, comparisons, workout resume and alternatives, hints, stage decisions, shortcuts, coping plans and habit experiments');
+
+{
+  data.clear();
+  const review = makeEnv();
+  click(review, 'skip-setup');
+  submit(review, 'fitScheduleForm', { day: '0' });
+  click(review, 'fit-open');
+  const workoutMarkup = review.el('app').innerHTML;
+  assert.match(workoutMarkup, /ترتيب حصة اليوم/);
+  assert.match(workoutMarkup, /Seated glute squeeze/);
+  assert.match(workoutMarkup, /تحتاج مراجعة/);
+  assert.match(workoutMarkup, /data-action="fit-start-info"/);
+  assert.doesNotMatch(workoutMarkup, /سجّلي يوم تعافٍ|<h2>خطة الستة أشهر<\/h2>|١٥ دقيقة مبدئيًا/);
+  click(review, 'fit-start-info');
+  assert.match(review.el('modalRoot').innerHTML, /بدء الحركات يحتاج تسجيل الإذن/);
+  assert.equal(Object.keys(review.getState().program.sessions).length, 0);
+  console.log('PASS: workout details before approval, clear start requirements, no automatic session');
+}
