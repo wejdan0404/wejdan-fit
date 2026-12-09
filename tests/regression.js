@@ -144,6 +144,21 @@ assert.equal(state().foodPlan.plan.includes(saved.id), false);
 assert.equal(env.food.ingredientCounts().size, 0);
 assert.equal(JSON.stringify(state().meals), mealLog);
 
+const importedIngredient = 'خضار، مجمّدة';
+const oldSavedMeal = { ...saved, ingredients: [importedIngredient, 'خبز'], cal: 0 };
+env.importJSON({ text: JSON.stringify({ ...state(), foodPlan: {
+  ...state().foodPlan, favorites: [oldSavedMeal], plan: [saved.id], bought: [importedIngredient]
+} }) });
+click(env, 'food-edit-saved', { id: saved.id });
+assert.match(env.el('modalRoot').innerHTML, />خضار، مجمّدة، خبز<\/textarea>/);
+submit(env, 'savedMealForm', { ...savedEdit, name: 'وجبة باسم جديد', cal: '0', ingredients: 'خضار، مجمّدة، خبز' });
+const renamed = makeEnv().getState();
+assert.equal(renamed.foodPlan.favorites[0].name, 'وجبة باسم جديد');
+assert.equal(renamed.foodPlan.favorites[0].ingredients.join('|'), 'خضار، مجمّدة|خبز');
+assert.equal(renamed.foodPlan.favorites[0].cal, 0);
+assert.equal(renamed.foodPlan.bought.join('|'), importedIngredient);
+assert.equal(JSON.stringify(renamed.meals), mealLog);
+
 const snapshot = JSON.stringify(state());
 env.importJSON({ text: JSON.stringify({ settings: {}, weights: [], meals: [{ date: env.today(), cal: -1 }], workouts: {} }) });
 assert.equal(JSON.stringify(state()), snapshot, 'invalid backup keeps existing rows');

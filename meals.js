@@ -291,12 +291,16 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
 
   function updateFavorite(id, entry, ingredientText) {
     const current = get();
-    if (!current.favorites.some(meal => meal.id === id)) return;
-    const ingredients = parseItems(ingredientText);
+    const original = current.favorites.find(meal => meal.id === id);
+    if (!original) return;
+    const originalText = original.ingredients.join('، ').replace(/\r\n?/g, '\n');
+    const ingredientsChanged = ingredientText?.replace(/\r\n?/g, '\n') !== originalText;
+    const ingredients = ingredientsChanged ? parseItems(ingredientText) : original.ingredients;
     const updatedMeal = { ...entry, id, ingredients };
     const favorites = current.favorites.map(meal => meal.id === id ? updatedMeal : meal);
-    const plan = ingredients.length ? current.plan : current.plan.filter(item => item !== id);
-    changeFood({ favorites, plan, bought: keepBought(plan, current.extras, updatedMeal) }, 'انحفظ تعديل وجبتك.', true);
+    const plan = ingredientsChanged && !ingredients.length ? current.plan.filter(item => item !== id) : current.plan;
+    const bought = ingredientsChanged ? keepBought(plan, current.extras, updatedMeal) : current.bought;
+    changeFood({ favorites, plan, bought }, 'انحفظ تعديل وجبتك.', true);
   }
 
   return { view, review, actions, submit, favoriteEntry, updateFavorite, ingredientCounts, choices };
