@@ -281,9 +281,12 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
 
   function followUp(date) {
     const entry = get().sessions[date];
-    if (!entry?.done || entry.activity === 'rest' || today() < dayOffset(date, 1)) return;
+    const followUpDate = dayOffset(date, 1);
+    if (!entry?.done || entry.activity === 'rest' || today() < followUpDate) return;
     openModal('استجابة اليوم التالي', `<form id="fitNextForm">
-      <input type="hidden" name="date" value="${esc(date)}">${painField('الألم في اليوم التالي', 'next', entry.next, true)}
+      <input type="hidden" name="date" value="${esc(date)}">
+      <p class="subtle">الحصة <time datetime="${esc(date)}">${esc(prettyDate(date))}</time> · المتابعة عن يوم <time datetime="${esc(followUpDate)}">${esc(prettyDate(followUpDate))}</time></p>
+      ${painField('الألم في اليوم التالي', 'next', entry.next, true)}
       <label class="fit-check"><input name="symptoms" type="checkbox" ${entry.nextSymptoms ? 'checked' : ''}> ظهرت أعراض جديدة</label>
       <button class="btn primary block" type="submit">حفظ الاستجابة</button></form>`);
   }
