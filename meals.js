@@ -95,6 +95,9 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
     return tally;
   }
 
+  const shoppingKeys = tally => new Set([...tally.keys()].map(searchText));
+  const unlistedIngredients = (meal, listed) => meal.missing.filter(item => !listed.has(searchText(item)));
+
   const planButton = id => `<button class="btn outline small" type="button" data-action="food-plan" data-id="${esc(id)}" aria-pressed="${get().plan.includes(id)}">
     ${get().plan.includes(id) ? 'إزالة من المشتريات' : 'أضيفي للمشتريات'}</button>`;
 
@@ -104,6 +107,7 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
     const meals = state.meals.filter(meal => meal.date === today());
     const calories = plan.mode === 'calories';
     const tally = ingredientCounts();
+    const shopping = shoppingKeys(tally);
     const selectedCues = plan.cues[today()] || [];
     const matchingMeals = choices();
     const noIdeas = filters.readyOnly
@@ -155,7 +159,8 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
             <p class="subtle">${esc(meal.ingredients.join('، '))}</p>
             ${filters.pantry.length ? `<p class="subtle">${meal.missing.length ? 'قد تحتاجين: ' + esc(meal.missing.join('، ')) : 'كل المكونات موجودة حسب قائمتك'}</p>` : ''}
             <details><summary>فكرة للتجهيز</summary><p>${meal.prep}</p></details>
-            <div class="actions-row"><button class="btn secondary small" data-action="food-idea" data-id="${meal.id}">سجّليها</button>${planButton(meal.id)}</div>
+            <div class="actions-row"><button class="btn secondary small" data-action="food-idea" data-id="${meal.id}">سجّليها</button>${planButton(meal.id)}
+              ${unlistedIngredients(meal, shopping).length ? `<button class="btn outline small" type="button" data-action="food-buy-missing" data-id="${meal.id}">أضيفي الناقص فقط</button>` : ''}</div>
           </li>`).join('')}</ul>` : ''}
         </section>
         <section class="card" aria-labelledby="shoppingTitle"><h2 id="shoppingTitle">قائمة المشتريات</h2>
@@ -215,6 +220,12 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
       changeFood({ cues: { ...plan.cues, [today()]: entries.includes(id) ? entries.filter(item => item !== id) : [...entries, id] } });
     }
     if (name === 'food-idea' && findMeal(id)) mealModal(findMeal(id));
+    if (name === 'food-buy-missing') {
+      const meal = choices().find(option => option.id === id);
+      if (!meal) return;
+      const missing = unlistedIngredients(meal, shoppingKeys(ingredientCounts()));
+      if (missing.length) changeFood({ extras: items([...plan.extras, ...missing]) }, 'أُضيفت المكونات الناقصة للمشتريات.');
+    }
     if (name === 'food-plan' && findMeal(id)) {
       const next = plan.plan.includes(id) ? plan.plan.filter(item => item !== id) : [...plan.plan, id];
       changeFood({ plan: next, bought: keepBought(next, plan.extras) });

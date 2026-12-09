@@ -132,6 +132,17 @@ assert.equal(env.food.choices().length, 0, 'ready-only respects the time limit')
 submit(env, 'foodFiltersForm', { query: 'صحن', minutes: '10', pantry: 'دجاج مطبوخ، ارز مطبوخ، خيار، ليمون', readyOnly: 'on' });
 assert.equal(env.food.choices().map(meal => meal.id).join(','), 'rice');
 assert.equal(JSON.stringify(state()), beforeFilters, 'food idea filters preserve saved data');
+submit(env, 'foodGroceryForm', { item: 'لبنه' });
+click(env, 'food-bought', { id: 'لبنه' });
+submit(env, 'foodFiltersForm', { query: 'لبنة', minutes: '5', pantry: 'خيار' });
+assert.match(env.food.view(), /data-action="food-buy-missing" data-id="labneh"/);
+click(env, 'food-buy-missing', { id: 'labneh' });
+click(env, 'food-buy-missing', { id: 'labneh' });
+assert.equal(state().foodPlan.extras.join(','), 'لبنه,خبز');
+assert.equal(state().foodPlan.bought.join(','), 'لبنه');
+assert.equal(state().foodPlan.plan.includes('labneh'), false);
+assert.doesNotMatch(env.food.view(), /data-action="food-buy-missing" data-id="labneh"/);
+assert.equal(makeEnv().getState().foodPlan.extras.join(','), 'لبنه,خبز');
 click(env, 'food-cue', { id: 'hungry' });
 submit(env, 'foodReviewForm', { worked: 'وجبة جاهزة', next: 'أجهّز الخيار' });
 assert.equal(makeEnv().getState().foodPlan.reviews[env.today()].next, 'أجهّز الخيار');
