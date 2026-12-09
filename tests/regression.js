@@ -114,6 +114,18 @@ calorieState.meals.shift();
 assert.match(calorieRow(), new RegExp('^' + formatCount(240) + ' / .+ سعرة$'));
 calorieState.meals = [];
 assert.equal(calorieRow(), 'غير مسجّلة');
+const legacyMeal = { ...recordedMeal, cal: ' ', protein: '', carbs: false, fat: 0 };
+calorieState.meals = [legacyMeal];
+assert.equal(calorieRow(), 'غير مسجّلة', 'a blank legacy value is not a measured zero');
+assert.equal(calorieEnv.nutrientCoverage().protein, false);
+assert.equal(calorieEnv.nutrientCoverage().carbs, false);
+assert.equal(calorieEnv.nutrientCoverage().fat, true);
+legacyMeal.cal = '0';
+legacyMeal.protein = '12.5';
+legacyMeal.carbs = 601;
+assert.match(calorieRow(), new RegExp('^' + formatCount(0) + ' / .+ سعرة$'));
+assert.equal(calorieEnv.nutrientCoverage().protein, true);
+assert.equal(calorieEnv.nutrientCoverage().carbs, false);
 calorieState.foodPlan.mode = 'habits';
 assert.doesNotMatch(calorieEnv.food.view(), /السعرات المسجّلة<\/span>/);
 

@@ -25,6 +25,13 @@ const items = value => Array.isArray(value) ? [...new Set(value.map(item => plai
 const parseItems = value => items((value || '').split(/[,،\n]+/)).slice(0, 30);
 const numbers = { cal: 4000, protein: 300, carbs: 600, fat: 300 };
 
+function isRecordedNutrient(meal, key) {
+  const value = meal[key];
+  if (typeof value !== 'number' && !(typeof value === 'string' && value.trim())) return false;
+  const amount = Number(value);
+  return Number.isFinite(amount) && amount >= 0 && amount <= numbers[key];
+}
+
 function restoreFood(raw, validDate, validNumber) {
   const result = defaults();
   if (!raw || typeof raw !== 'object') return result;
@@ -57,7 +64,7 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
   let filters = { query: '', minutes: '', pantry: [] };
   const definitions = () => [...mealIdeas, ...get().favorites];
   const findMeal = id => definitions().find(meal => meal.id === id);
-  const hasLoggedCalories = meal => validNumber(meal.cal, 0, numbers.cal);
+  const hasLoggedCalories = meal => isRecordedNutrient(meal, 'cal');
 
   function changeFood(update, message, dismiss = false) {
     const state = getState();
@@ -160,9 +167,8 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
     const t = targets();
     const sum = nutrientTotal();
     const coverage = nutrientCoverage();
-    const calorieMeals = meals.filter(hasLoggedCalories);
-    const calorieCount = calorieMeals.length;
-    const calorieSum = fmt(calorieMeals.reduce((total, meal) => total + Number(meal.cal), 0));
+    const calorieCount = meals.filter(hasLoggedCalories).length;
+    const calorieSum = fmt(sum.cal);
     const partial = calorieCount > 0 && calorieCount < meals.length;
     const calorieLabel = partial ? calorieSum + ' سعرة · سجل جزئي' : calorieSum + ' / ' + fmt(t.cal) + ' سعرة';
     return `<div class="feature-section"><div class="pills">
@@ -298,5 +304,5 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
   return { view, review, actions, submit, favoriteEntry, ingredientCounts, choices };
 }
 
-window.FitMeals = { createMeals, restoreFood, defaults };
+window.FitMeals = { createMeals, restoreFood, defaults, isRecordedNutrient };
 })();

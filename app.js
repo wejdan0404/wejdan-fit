@@ -4,7 +4,7 @@
 (()=>{
 'use strict';
 const { createRoutines, restoreProgram, programDefaults } = window.FitRoutines;
-const { createMeals, restoreFood, defaults: foodDefaults } = window.FitMeals;
+const { createMeals, restoreFood, defaults: foodDefaults, isRecordedNutrient } = window.FitMeals;
 const KEY='wejdan-fit-app-v1';
 const BASE={version:1,settings:{startDate:'2026-11-23',startWeight:0,targetWeight:0,height:0,age:0,setupComplete:false,activity:'قليل جدًا',goalHigh:1650,goalMedium:1500,protein:100,carbHigh:200,carbMedium:140,fatHigh:50,fatMedium:60,trainingSets:1,theme:'light'},weights:[],meals:[],habits:{},workouts:{},foodModes:{},feelings:{},program:programDefaults(),foodPlan:foodDefaults()};
 const deep=x=>JSON.parse(JSON.stringify(x));
@@ -45,8 +45,20 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(state));updateSaveIn
 function foodType(d=today()){if(state.foodModes[d])return state.foodModes[d];const day=new Date(d+'T12:00:00').getDay();return [1,4,6].includes(day)?'high':'medium'}
 function targets(d=today()){const high=foodType(d)==='high';return {type:high?'أعلى كارب':'متوسط كارب',cal:high?n(state.settings.goalHigh):n(state.settings.goalMedium),p:n(state.settings.protein),c:high?n(state.settings.carbHigh):n(state.settings.carbMedium),f:high?n(state.settings.fatHigh):n(state.settings.fatMedium)}}
 function todayMeals(d=today()){return state.meals.filter(x=>x.date===d)}
-function nutrientTotal(d=today()){return todayMeals(d).reduce((a,x)=>{['cal','protein','carbs','fat'].forEach(k=>a[k]+=n(x[k]));return a},{cal:0,protein:0,carbs:0,fat:0})}
-function nutrientCoverage(d=today()){const meals=todayMeals(d);return Object.fromEntries(['cal','protein','carbs','fat'].map(k=>[k,meals.length>0&&meals.every(m=>m[k]!==null&&m[k]!==undefined&&Number.isFinite(Number(m[k])))]))}
+const nutrientKeys = ['cal', 'protein', 'carbs', 'fat'];
+function nutrientTotal(date = today()) {
+  const total = { cal: 0, protein: 0, carbs: 0, fat: 0 };
+  for (const meal of todayMeals(date)) {
+    for (const key of nutrientKeys) {
+      if (isRecordedNutrient(meal, key)) total[key] += Number(meal[key]);
+    }
+  }
+  return total;
+}
+function nutrientCoverage(date = today()) {
+  const meals = todayMeals(date);
+  return Object.fromEntries(nutrientKeys.map(key => [key, meals.length > 0 && meals.every(meal => isRecordedNutrient(meal, key))]));
+}
 function workoutFinished(){return Object.values(state.workouts).filter(x=>x.finished).length}
 function lastWeight(){const weights=state.weights.filter(x=>Number.isFinite(Number(x.kg))).sort((a,b)=>a.date.localeCompare(b.date));return weights.length?n(weights[weights.length-1].kg):n(state.settings.startWeight)}
 function progressPct(){const goal=n(state.settings.startWeight)-n(state.settings.targetWeight);return goal<=0?0:Math.max(0,Math.min(100,((n(state.settings.startWeight)-lastWeight())/goal)*100))}
