@@ -29,6 +29,13 @@ const items = value => Array.isArray(value) ? [...new Set(value.map(item => plai
 const parseItems = value => items((value || '').split(/[,،\n]+/)).slice(0, 30);
 const numbers = { cal: 4000, protein: 300, carbs: 600, fat: 300 };
 
+function isRecordedNutrient(meal, key) {
+  const value = meal[key];
+  if (typeof value !== 'number' && !(typeof value === 'string' && value.trim())) return false;
+  const amount = Number(value);
+  return Number.isFinite(amount) && amount >= 0 && amount <= numbers[key];
+}
+
 function restoreFood(raw, validDate, validNumber) {
   const result = defaults();
   if (!raw || typeof raw !== 'object') return result;
@@ -61,6 +68,7 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
   let filters = { query: '', minutes: '', pantry: [] };
   const definitions = () => [...mealIdeas, ...get().favorites];
   const findMeal = id => definitions().find(meal => meal.id === id);
+  const hasLoggedCalories = meal => isRecordedNutrient(meal, 'cal');
 
   function changeFood(update, message, dismiss = false) {
     const state = getState();
@@ -111,7 +119,7 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
         ${calories ? nutritionNumbers(meals) : ''}
         ${meals.length ? `<ul class="status-list feature-section">${meals.map(meal => `<li class="entry">
           <div class="entry-main"><strong>${esc(meal.name)}</strong><span>${esc(meal.slot)}
-          ${calories ? ' · ' + (meal.cal == null ? 'السعرات غير مسجّلة' : fmt(meal.cal) + ' سعرة') : ''}</span></div>
+          ${calories ? ' · ' + (hasLoggedCalories(meal) ? fmt(meal.cal) + ' سعرة' : 'السعرات غير مسجّلة') : ''}</span></div>
           <button class="btn-plain" data-action="delete-meal" data-id="${esc(meal.id)}">حذف</button></li>`).join('')}</ul>` : ''}
       </section>
       <div class="grid two feature-grid feature-section">
@@ -165,10 +173,16 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
     const t = targets();
     const sum = nutrientTotal();
     const coverage = nutrientCoverage();
+    const calorieCount = meals.filter(hasLoggedCalories).length;
+    const calorieSum = fmt(sum.cal);
+    const partial = calorieCount > 0 && calorieCount < meals.length;
+    const calorieLabel = partial ? calorieSum + ' سعرة · سجل جزئي' : calorieSum + ' / ' + fmt(t.cal) + ' سعرة';
     return `<div class="feature-section"><div class="pills">
       ${[['high', 'أعلى كارب'], ['medium', 'متوسط كارب']].map(([id, label]) =>
         `<button class="pill ${foodType() === id ? 'active' : ''}" data-food-mode="${id}" aria-pressed="${foodType() === id}">${label}</button>`).join('')}</div>
-      <div class="metric-row"><span>السعرات المسجّلة</span><strong>${!meals.length ? '—' : fmt(sum.cal) + (coverage.cal ? '' : ' · سجل جزئي')} / ${fmt(t.cal)} سعرة</strong></div>
+      <div class="metric-row"><span>السعرات المسجّلة</span><strong>${calorieCount ? calorieLabel : 'غير مسجّلة'}</strong></div>
+      ${partial ? `<p class="subtle">وجبات بسعرات مسجّلة · ${fmt(calorieCount)} من ${fmt(meals.length)}</p>` : ''}
+      ${!calorieCount || partial ? `<p class="subtle">الهدف اليومي ${fmt(t.cal)} سعرة</p>` : ''}
       ${[['protein', 'بروتين', 'p'], ['carbs', 'كارب', 'c'], ['fat', 'دهون', 'f']].map(([key, label, target]) =>
         `<div class="metric-row"><span>${label}</span><strong>${coverage[key] ? fmt(sum[key], 1) + ' / ' + fmt(t[target]) + ' جم' : 'غير مكتمل'}</strong></div>`).join('')}
       <p class="subtle">الأهداف قابلة للتعديل حسب احتياجك. الأرقام المسجلة من مدخلاتك وملصقات المنتجات.</p></div>`;
@@ -187,7 +201,8 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
       return rows ? `<h3>${title}</h3><ul class="fit-cue-summary">${rows}</ul>` : '';
     }).join('');
     return `<section class="card feature-section"><h2>مراجعة الأسبوع</h2>
-      <p class="subtle">آخر ٧ أيام · ${fmt(stats.meals)} وجبة مسجّلة · ${fmt(stats.walk)} دقيقة مشي في سجل العادات</p>
+      <p class="subtle">آخر ٧ أيام · ${fmt(stats.meals)} وجبة مسجّلة${stats.walk === null ? '' : ` · ${fmt(stats.walk)} دقيقة مشي في سجل العادات`}</p>
+      ${stats.sleepDays ? `<p class="subtle">متوسط النوم المسجّل ${fmt(stats.avgSleep, 1)} ساعة · الليالي المسجّلة ${fmt(stats.sleepDays)} من ٧</p>` : ''}
       ${cueSummary}
       ${latest.next ? `<p>خطوتك القادمة: <strong>${esc(latest.next)}</strong></p>` : ''}
       <form id="foodReviewForm" class="feature-form">
@@ -307,5 +322,5 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
   return { view, review, actions, submit, favoriteEntry, ingredientCounts, choices };
 }
 
-window.FitMeals = { createMeals, restoreFood, defaults };
+window.FitMeals = { createMeals, restoreFood, defaults, isRecordedNutrient };
 })();
