@@ -7,6 +7,7 @@ const { createRoutines, restoreProgram, programDefaults } = window.FitRoutines;
 const { createMeals, restoreFood, defaults: foodDefaults, isRecordedNutrient } = window.FitMeals;
 const { createMealTools, restoreMealTools, photo: safePhoto } = window.FitMealTools;
 const { createHabitsTools, restoreHabitsTools } = window.FitHabitsTools;
+const { createDemoActivityProvider, labels: activityStatusLabels } = window.FitActivity;
 const KEY='fit-feature-review-20261209';
 const BASE={version:1,settings:{startDate:'2026-11-23',startWeight:0,targetWeight:0,height:0,age:0,setupComplete:false,activity:'قليل جدًا',goalHigh:1650,goalMedium:1500,protein:100,carbHigh:200,carbMedium:140,fatHigh:50,fatMedium:60,trainingSets:1,theme:'light'},weights:[],meals:[],habits:{},workouts:{},foodModes:{},feelings:{},program:programDefaults(),foodPlan:foodDefaults()};
 const deep=x=>JSON.parse(JSON.stringify(x));
@@ -33,6 +34,7 @@ function parseSaved() {
 let deferredInstallPrompt=null;
 let modalReturnFocus=null;
 let state, view='home', toastTimer=null;
+const activityProvider = createDemoActivityProvider();
 const NAV=[['home','اليوم','home'],['workout','تماريني','dumbbell'],['food','أكلي','utensils'],['progress','تقدّمي','chart'],['more','المزيد','sparkles']];
 const icons={home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',dumbbell:'<path d="m6.5 6.5 11 11M3 10l7-7M14 21l7-7M5 12l7-7M12 19l7-7"/>',utensils:'<path d="M4 3v8a4 4 0 0 0 8 0V3M8 3v18M19 3v18M19 3c-3 2-3 8 0 9"/>',chart:'<path d="M3 3v18h18M6 16l5-5 4 3 5-8"/>',sparkles:'<path d="m12 3 1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6zM19 17l.8 2.2L22 20l-2.2.8L19 23l-.8-2.2L16 20l2.2-.8z"/>',moon:'<path d="M20 14.2A8 8 0 0 1 9.8 4 8.4 8.4 0 1 0 20 14.2Z"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4"/>',heart:'<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 1 0-7.8 7.8L12 20.4l8.8-8.9a5.5 5.5 0 0 0 0-7.8z"/>',check:'<path d="m4 12 5 5L20 6"/>',weight:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M9 11a3 3 0 0 1 6 0m-3 0v3"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4m8-4v4M3 10h18"/>',play:'<path d="m8 5 12 7-12 7z"/>',info:'<circle cx="12" cy="12" r="10"/><path d="M12 11v6m0-10h.01"/>',award:'<circle cx="12" cy="9" r="6"/><path d="m7 14-2 8 7-3 7 3-2-8"/>',walk:'<circle cx="14" cy="4" r="2"/><path d="m6 20 3-6 3 2 2 6m-5-8 2-5 4 2 2 4m-6-8-3 4"/>',sleep:'<path d="M20 15A8 8 0 0 1 9 4 8 8 0 1 0 20 15Z"/>',add:'<path d="M12 5v14M5 12h14"/>',trash:'<path d="M3 6h18M8 6V4h8v2m-9 0 1 15h8l1-15M10 10v7m4-7v7"/>',download:'<path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/>',upload:'<path d="M12 17V5m-5 5 5-5 5 5M5 17v4h14v-4"/>',warning:'<path d="m12 3 10 18H2zM12 9v5m0 3v.3"/>',close:'<path d="M5 5l14 14M19 5 5 19"/>',coffee:'<path d="M3 8h14v7a7 7 0 0 1-14 0zM17 9h2a3 3 0 1 1 0 6h-2M2 21h18"/>'};
 const I=(name,cls='')=>`<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${icons[name]||icons.sparkles}</svg>`;
@@ -95,11 +97,37 @@ function homeView() {
       <section class="card"><div class="card-header"><div><h2>أكلك اليوم</h2>
         <span class="card-sub">${meals ? fmt(meals) + ' وجبة أو سناك مسجّل' : 'سجّلي وجبة من أكلك المعتاد'}</span></div></div>
         <button class="btn secondary" data-view="food">افتحي أكلي</button></section>
+      ${activityTodayCard()}
       <section class="card"><div class="card-header"><div><h2>حركة ونوم وعادات</h2>
         <span class="card-sub">${fmt(activeWeekDays())} أيام متابعة خلال آخر ٧ أيام</span></div></div>
         ${habits.walk ? `<p>${fmt(habits.walk)} دقيقة مشي مسجّلة اليوم</p>` : ''}
+        <p class="subtle">دقائق المشي اليدوية منفصلة عن خطوات المصدر.</p>
         <button class="btn secondary" data-action="open-habit">سجّلي عاداتك</button></section>
     </div>`;
+}
+function activityTime(value) {
+  if (!value) return 'لا توجد قراءة محفوظة';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? 'وقت القراءة غير معروف' : date.toLocaleString('ar-SA', { dateStyle: 'medium', timeStyle: 'short' });
+}
+function activityTodayCard() {
+  const snapshot = activityProvider.readOverview(today());
+  const reading = snapshot.today;
+  const hasReading = Boolean(reading && Number.isFinite(reading.count));
+  const count = hasReading ? fmt(reading.count) : 'لا بيانات';
+  const goal = Number(state.settings.stepsGoal) > 0 ? Number(state.settings.stepsGoal) : null;
+  const showProgress = Boolean(goal && hasReading && snapshot.status === 'ready');
+  const percent = goal && hasReading ? Math.min(100, Math.round(reading.count / goal * 100)) : 0;
+  const stateText = snapshot.demo ? 'بيانات تجريبية' : snapshot.statusLabel;
+  const timestamp = (hasReading && reading.readAt) || snapshot.week.filter(row => row.count !== null).at(-1)?.readAt;
+  return `<section class="card activity-card" aria-labelledby="todayStepsTitle">
+    <div class="card-header"><div><h2 id="todayStepsTitle">خطوات اليوم</h2><span class="card-sub">${esc(stateText)}</span></div>
+      <span class="tag outline">${esc(snapshot.statusLabel)}</span></div>
+    <div class="activity-count"><strong class="num">${count}</strong>${hasReading ? '<span>خطوة</span>' : ''}</div>
+    ${showProgress ? `<div class="steps-progress" role="progressbar" aria-label="التقدم نحو هدف الخطوات" aria-valuemin="0" aria-valuemax="${goal}" aria-valuenow="${Math.min(reading.count, goal)}"><span style="width:${percent}%"></span></div><p class="subtle">${fmt(Math.min(reading.count, goal))} من ${fmt(goal)} خطوة</p>` : goal ? '<p class="subtle">لا يظهر تقدم الهدف قبل قراءة اليوم بحالة جاهزة.</p>' : '<p class="subtle">هدف الخطوات اختياري؛ حدديه من الأجهزة والربط إذا رغبتِ.</p>'}
+    <div class="activity-meta"><span>المصدر: ${esc(reading?.source || snapshot.source)}</span><span>آخر قراءة: ${timestamp ? esc(activityTime(timestamp)) : 'لا توجد قراءة محفوظة'}</span></div>
+    <div class="actions-row"><a class="btn-plain" href="#activity-week" data-view="progress">عرض الأسبوع</a><span class="demo-chip">بيانات تجريبية</span></div>
+  </section>`;
 }
 function weeklySnapshot() {
   const to = today();
@@ -116,6 +144,7 @@ function weeklySnapshot() {
   return { from, to, workouts, meals, walk: walkTotal, avgSleep, sleepDays: sleep.length, weightEntries: weights.length };
 }
 function progressView(){const weight=lastWeight(),loss=Math.max(0,n(state.settings.startWeight)-weight),progress=progressPct(),weights=state.weights.slice().sort((a,b)=>a.date.localeCompare(b.date)),act=activityDates().size,days=activeWeekDays(),hab=state.habits[today()]||{},completed=workoutFinished();return `${pageHeader('تقدّمك يستاهل الاحتفال','نقيس التقدم بإنجازاتك وصحتك وقوتك، مو برقم الميزان وحده.','YOUR JOURNEY')}
+${activityWeekCard()}
 <section class="grid four"><article class="card kpi"><div class="label">وزنك الحالي</div><div class="big"><span class="num">${weight ? fmt(weight,1) : '—'}</span> <small>كجم</small></div></article><article class="card kpi"><div class="label">التغير من البداية</div><div class="big"><span class="num">${state.settings.startWeight && weight ? fmt(loss,1) : '—'}</span> <small>كجم</small></div></article><article class="card kpi"><div class="label">إكمال حصص المقاومة</div><div class="big">${fmt(completed)} <small>حصة</small></div></article><article class="card kpi"><div class="label">أيام المتابعة</div><div class="big">${fmt(act)} <small>يوم</small></div></article></section>
 <section class="grid two" style="margin-top:19px;align-items:start"><article class="card"><div class="card-header"><h2>تطور الوزن</h2><span class="tag outline">${state.settings.targetWeight ? 'الهدف ' + fmt(state.settings.targetWeight) + ' كجم' : 'اختياري'}</span></div>${weightChart(weights)}<div class="soft-rule"></div><form id="weightForm"><div class="form-row"><label class="field">التاريخ<input type="date" name="date" required value="${today()}"/></label><label class="field">الوزن (كجم)<input type="number" name="kg" min="25" max="350" step="0.1" required placeholder="مثال: 79.5"/></label><button class="btn primary" type="submit">حفظ</button></div></form><p class="subtle">سجّلي وزنك عند رغبتك، ويفضل في ظروف قياس متشابهة. التذبذب اليومي طبيعي.</p></article>
 <article class="card"><div class="card-header"><h2>رعاية جسمك اليوم</h2><span class="tag outline">الراحة إنجاز</span></div><form id="habitForm"><p class="subtle">سجّلي اللي يناسبك واتركي الباقي فاضي.</p><div class="form-grid">${habitNumberFields(hab)}<label class="field">طاقة اليوم<select name="energy">${[['','بدون تقييم'],['1','قليلة جدًا'],['2','قليلة'],['3','متوسطة'],['4','جيدة'],['5','ممتازة']].map(([v,l])=>`<option value="${v}" ${String(hab.energy||'')===v?'selected':''}>${l}</option>`).join('')}</select></label></div><label class="field" style="margin-top:12px">ملاحظة لجسمك أو مزاجك<textarea name="note" placeholder="كيف كان جسمك اليوم؟ هل احتجتِ راحة؟">${esc(hab.note||'')}</textarea></label><div class="actions-row" style="margin-top:12px"><button class="btn primary" type="submit">${I('heart')} حفظ اليوم</button><span class="subtle">ما فيه هدف ماء أو مشي مفروض عليك</span></div></form></article></section>
@@ -124,15 +153,48 @@ ${habitTools.progress()}
 ${food.review()}
 <section class="card" style="margin-top:19px"><div class="card-header"><h2>سجل جلسات A وB السابقة</h2><span class="tag outline">آخر 12 جلسة</span></div>${workoutHistory()}</section>
 <section class="card" style="margin-top:19px"><div class="card-header"><h2>سجل الميزان</h2><span class="tag outline">اختياري تمامًا</span></div>${weights.length?`<div class="table-wrap"><table class="data-table"><thead><tr><th>التاريخ</th><th>الوزن</th><th>التحكم</th></tr></thead><tbody>${weights.slice().reverse().map(x=>`<tr><td>${esc(x.date)}</td><td><span class="num">${fmt(x.kg,1)}</span> كجم</td><td><button class="btn-plain" data-action="delete-weight" data-date="${esc(x.date)}">حذف</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">لا توجد قياسات وزن مسجّلة بعد.</div>'}</section>`}
+function activityWeekCard() {
+  const snapshot = activityProvider.readOverview(today());
+  const rows = snapshot.week;
+  if (!rows.some(row => row.count !== null)) return `<section class="card activity-week" id="activity-week"><div class="card-header"><h2>خطوات آخر ٧ أيام</h2><span class="demo-chip">بيانات تجريبية</span></div><p class="empty">لا بيانات</p><p class="subtle">${esc(snapshot.statusLabel)}</p></section>`;
+  const values = rows.filter(row => row.count !== null).map(row => row.count);
+  const max = Math.max(1, ...values);
+  const list = rows.map(row => {
+    const date = row?.date || '';
+    const dateValue = date ? new Date(`${date}T12:00:00`) : null;
+    const label = dateValue ? dateValue.toLocaleDateString('ar-SA', { weekday: 'short' }) : 'غير متاح';
+    const dayLabel = dateValue ? dateValue.toLocaleDateString('ar-SA', { day: 'numeric', month: 'numeric' }) : '—';
+    const fullDate = dateValue ? dateValue.toLocaleDateString('ar-SA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'تاريخ غير متاح';
+    const missing = !row || row.count === null;
+    const valueLabel = missing ? 'لا بيانات' : `${fmt(row.count)} خطوة`;
+    const height = missing ? 0 : row.count === 0 ? 2 : Math.max(4, Math.round(row.count / max * 100));
+    return `<li class="step-day" aria-label="${esc(fullDate)}: ${esc(valueLabel)}"><div class="step-bar-wrap"><span class="step-bar ${missing ? 'missing' : ''}" style="height:${height}%" aria-hidden="true"></span></div><strong>${missing ? 'لا بيانات' : fmt(row.count)}</strong><time datetime="${esc(date)}" title="${esc(fullDate)}"><span>${esc(label)}</span><small>${esc(dayLabel)}</small></time></li>`;
+  }).join('');
+  const textAlternative = rows.map(row => `<li>${esc(row.count === null ? `${row.date}: لا بيانات` : `${row.date}: ${fmt(row.count)} خطوة`)}</li>`).join('');
+  return `<section class="card activity-week" id="activity-week"><div class="card-header"><h2>خطوات آخر ٧ أيام</h2><span class="demo-chip">بيانات تجريبية</span></div>
+    <ul class="steps-chart" aria-label="رسم أعمدة خطوات الأسبوع">${list}</ul><h3 class="sr-only">ملخص نصّي لخطوات كل يوم</h3><ol class="sr-only">${textAlternative}</ol>
+    <p class="subtle">المصدر: ${esc(snapshot.source)} · ${esc(snapshot.statusLabel)}</p></section>`;
+}
 function weightChart(weights){const baseline=state.settings.startWeight?[{date:state.settings.startDate,kg:n(state.settings.startWeight)}]:[];if(!baseline.length&&!weights.length)return '<p class="subtle">يظهر الرسم بعد تسجيل أول قياس.</p>';let pts=[...baseline,...weights.map(x=>({date:x.date,kg:n(x.kg)}))].sort((a,b)=>a.date.localeCompare(b.date));const uniqueByDate=new Map();pts.forEach(x=>uniqueByDate.set(x.date,x));pts=Array.from(uniqueByDate.values());let vals=pts.map(x=>x.kg);let low=Math.min(n(state.settings.targetWeight),...vals)-1,high=Math.max(n(state.settings.startWeight),...vals)+1;if(high-low<4)high=low+4;const w=560,h=210,l=30,r=18,t=15,b=32;function coord(p,i){return [l+(pts.length===1?.5:i/(pts.length-1))*(w-l-r),t+(high-p.kg)/(high-low)*(h-t-b)]}let lines=pts.map(coord),path=lines.map((x,i)=>(i?'L':'M')+x[0].toFixed(1)+' '+x[1].toFixed(1)).join(' '),area=path+` L${lines.at(-1)[0].toFixed(1)} ${h-b} L${lines[0][0].toFixed(1)} ${h-b} Z`;return `<div class="chart-wrap"><svg class="linechart" viewBox="0 0 ${w} ${h}" role="img" aria-label="منحنى سجل الوزن"><line class="gridline" x1="${l}" x2="${w-r}" y1="${t}" y2="${t}"/><line class="gridline" x1="${l}" x2="${w-r}" y1="${(h-b+t)/2}" y2="${(h-b+t)/2}"/><line class="gridline" x1="${l}" x2="${w-r}" y1="${h-b}" y2="${h-b}"/><text x="${l}" y="${t+13}">${fmt(high,1)}</text><text x="${l}" y="${h-b-8}">${fmt(low,1)}</text><path class="area" d="${area}"/><path class="trend" d="${path}"/>${lines.map(([x,y])=>`<circle class="dot" cx="${x}" cy="${y}" r="5"/>`).join('')}<text x="${l}" y="${h-6}">${esc(pts[0].date)}</text>${pts.length>1?`<text x="${w-100}" y="${h-6}">${esc(pts.at(-1).date)}</text>`:''}</svg></div>`}
 function moreView() {
   const s = state.settings;
+  const activityState = activityProvider.readOverview(today());
+  const lastActivityRead = activityState.today && activityState.today.count !== null ? activityState.today : [...activityState.week].reverse().find(row => row.count !== null);
   const fields = [['startWeight','الوزن المرجعي (كجم)',25,350],['targetWeight','وزن الهدف (كجم)',25,350],
     ['height','الطول (سم)',100,230],['age','العمر (سنة)',18,100]];
   return `${pageHeader('المزيد', 'تفضيلاتك وحفظ بياناتك.')}
     ${routines.preferences()}
     ${habitTools.settings()}
     <div class="grid two feature-grid feature-section">
+      <section class="card activity-settings" aria-labelledby="activitySettingsTitle"><div class="card-header"><h2 id="activitySettingsTitle">الأجهزة والربط</h2><span class="demo-chip">بيانات تجريبية</span></div>
+        <p>هذا عرض توضيحي فقط؛ لا يربط الهاتف أو الساعة ولا يطلب إذنًا حقيقيًا.</p>
+        <dl class="activity-details"><div><dt>المصدر المختار</dt><dd>${esc(activityState.source)}</dd></div><div><dt>الإذن المقصود</dt><dd>قراءة الخطوات فقط</dd></div><div><dt>طريقة الفصل</dt><dd>إزالة إذن الخطوات من إعدادات المصدر. لا يوجد حساب مربوط في العرض التجريبي.</dd></div><div><dt>الحالة</dt><dd>${esc(activityState.statusLabel)}</dd></div><div><dt>آخر قراءة محفوظة في الجلسة</dt><dd>${lastActivityRead ? `${fmt(lastActivityRead.count)} خطوة · ${esc(activityTime(lastActivityRead.readAt))}` : 'لا توجد قراءة محفوظة'}</dd></div></dl>
+        <p class="subtle">عند انقطاع الاتصال نعرض آخر قراءة ووقتها إن توفرت، ولا نصفها بأنها حديثة.</p>
+        <label class="field" for="activityDemoStatus">محاكاة حالة الربط في العرض التجريبي<select id="activityDemoStatus" name="activityDemoStatus">${Object.entries(activityStatusLabels).map(([key, label]) => `<option value="${key}" ${activityProvider.getStatus() === key ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select></label>
+        <form id="activitySettingsForm" class="feature-form"><label class="field" for="stepsGoal">هدف الخطوات (اختياري)<input id="stepsGoal" name="stepsGoal" type="number" min="1" max="100000" step="1" value="${esc(s.stepsGoal || '')}" placeholder="اتركيه فارغًا بلا هدف"></label><button type="submit" class="btn secondary small">حفظ الهدف</button></form>
+        <div class="actions-row"><button type="button" class="btn outline small" data-action="activity-sync">إعادة قراءة المثال</button><button type="button" class="btn outline small" data-action="activity-disconnect">فصل العرض التجريبي</button></div>
+        <p><a href="https://developer.huawei.com/consumer/en/doc/hmscore-guides/application_description-0000001418052318/" target="_blank" rel="noopener noreferrer">متطلبات Huawei Health Service Kit الرسمية</a></p>
+      </section>
       <section class="card"><h2>ملفك وهدفك</h2><form class="feature-form" id="settingsForm">
         <div class="form-grid">${fields.map(([key, label, min, max]) => `<label class="field">${label}
           <input type="number" name="${key}" min="${min}" max="${max}" step="${key.endsWith('Weight') ? '.1' : '1'}" value="${esc(s[key] || '')}"></label>`).join('')}</div>
@@ -460,6 +522,12 @@ function handleClick(e) {
     case 'open-habit':
       habitModal();
       break;
+    case 'activity-sync':
+      activityProvider.sync(); render(true); toast('أُعيد عرض بيانات المثال التجريبي.');
+      break;
+    case 'activity-disconnect':
+      activityProvider.disconnect(); render(true); toast('فُصل العرض التجريبي.');
+      break;
     case 'delete-meal': {
       if (!confirm('حذف هذه الوجبة من السجل؟')) return;
       const previous = state.meals;
@@ -589,9 +657,19 @@ function handleSubmit(e){
     toast('انحفظ ملفك.');
   }
  }
+ if(formId==='activitySettingsForm'){
+  const goal = d.stepsGoal === '' ? null : Number(d.stepsGoal);
+  if (goal !== null && (!Number.isInteger(goal) || goal < 1 || goal > 100000)) { toast('أدخلي هدفًا اختياريًا بين ١ و١٠٠٬٠٠٠ خطوة.'); return; }
+  const previous = state.settings.stepsGoal;
+  if (goal === null) delete state.settings.stepsGoal;
+  else state.settings.stepsGoal = goal;
+  if (!save()) { if (previous === undefined) delete state.settings.stepsGoal; else state.settings.stepsGoal = previous; return; }
+  render(true); toast('انحفظ هدف الخطوات الاختياري.'); return;
+ }
 }
 function handleChange(e) {
   if (e.target.id === 'mealPhoto') loadMealPhoto(e.target);
+  else if (e.target.id === 'activityDemoStatus') { activityProvider.setStatus(e.target.value); render(true); }
 }
 function init(){window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstallPrompt=e});document.getElementById('installHelpBtn')?.addEventListener('click',installHelp);document.getElementById('themeSwitch').addEventListener('click',()=>{state.settings.theme=state.settings.theme==='dark'?'light':'dark';save();render(true)});document.addEventListener('click',handleClick);document.addEventListener('submit',handleSubmit);document.addEventListener('change',handleChange);setInterval(routines.tick, 1000);document.addEventListener('keydown',e=>{const modal=document.querySelector('#modalRoot .modal');if(e.key==='Escape'&&modal&&state.settings.setupComplete){closeModal();return}if(e.key==='Tab'&&modal){const focusables=Array.from(modal.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled])')).filter(x=>x.getClientRects().length);if(!focusables.length)return;const first=focusables[0],last=focusables[focusables.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}});render();save();if(!state.settings.setupComplete)onboard();else habitTools.consumeShortcut();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});}
 init();

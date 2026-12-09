@@ -104,10 +104,10 @@ function makeEnv() {
     FormData: class { constructor(form) { this.data = form.data; } entries() { return Object.entries(this.data); } },
     FileReader: class { readAsText(file) { this.result = file.text; this.onload(); } }
   });
-  ['routines.js', 'meals.js', 'meal-tools.js', 'habit-tools.js'].forEach(file => vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context));
+  ['routines.js', 'meals.js', 'meal-tools.js', 'habit-tools.js', 'activity-provider.js'].forEach(file => vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context));
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8').replace(
     /init\(\);\s*\}\)\(\);\s*$/,
-    'globalThis.test={getState:()=>state,handleClick,handleSubmit,today,importJSON,workoutHistory,nutrientCoverage,routines,food,mealTools,habitTools,weeklySnapshot};init();})();'
+    'globalThis.test={getState:()=>state,handleClick,handleSubmit,handleChange,today,importJSON,workoutHistory,nutrientCoverage,routines,food,mealTools,habitTools,weeklySnapshot,activityProvider,FitActivity:window.FitActivity,homeView,progressView,moreView,activityWeekCard,activityTodayCard};init();})();'
   );
   vm.runInContext(app, context);
   return { ...context.test, el, document, ingredientRows };
@@ -758,4 +758,60 @@ console.log('PASS: meal tools, coverage, recipes, comparisons, workout resume an
   assert.match(review.el('modalRoot').innerHTML, /بدء الحركات يحتاج تسجيل الإذن/);
   assert.equal(Object.keys(review.getState().program.sessions).length, 0);
   console.log('PASS: workout details before approval, clear start requirements, no automatic session');
+}
+
+{
+  data.clear();
+  const activity = makeEnv();
+  const snapshot = activity.activityProvider.readOverview(activity.today());
+  assert.equal(snapshot.demo, true);
+  assert.equal(snapshot.source, 'مصدر تجريبي · هاتف محاكى');
+  assert.equal(snapshot.week.length, 7);
+  assert.ok(snapshot.week.some(row => row?.count === 0), 'a measured zero remains distinct from a missing sample');
+  assert.ok(snapshot.week.some(row => row.count === null), 'a missing sample remains null and retains its date');
+  assert.match(activity.el('app').innerHTML, /خطوات اليوم/);
+  assert.match(activity.el('app').innerHTML, /عرض الأسبوع/);
+  assert.doesNotMatch(activity.el('app').innerHTML, /role="progressbar"/, 'no progress appears without an optional goal');
+  assert.match(activity.progressView(), /لا بيانات/);
+  assert.match(activity.progressView(), /٠/);
+  const noSample = snapshot.week.find(row => row.count === null);
+  assert.match(activity.activityWeekCard(), new RegExp(`${noSample.date}: لا بيانات`), 'text alternative includes each missing day date');
+  const legacyDate = activity.today();
+  activity.getState().habits[legacyDate] = { walk: 23, sleep: 7 };
+  activity.getState().workouts[legacyDate] = { finished: true, minutes: 34 };
+  activity.getState().weights.push({ date: legacyDate, kg: 88 });
+  activity.handleSubmit({ target: { id: 'activitySettingsForm', getAttribute: key => key === 'id' ? 'activitySettingsForm' : null, data: { stepsGoal: '8000' } }, preventDefault() {} });
+  assert.match(activity.homeView(), /role="progressbar"/);
+  const primaryBefore = JSON.stringify(activity.getState());
+  activity.activityProvider.sync();
+  const repeated = activity.activityProvider.sync();
+  assert.equal(repeated.today.count, snapshot.today.count, 'repeat sync does not duplicate or add steps');
+  activity.handleChange({ target: { id: 'activityDemoStatus', value: 'permission-denied' } });
+  assert.equal(activity.activityProvider.getStatus(), 'permission-denied');
+  assert.match(activity.moreView(), /إذن قراءة الخطوات مرفوض/);
+  for (const [status, label] of [['awaiting-first-sync', 'بانتظار أول مزامنة'], ['permission-expired', 'إذن قراءة الخطوات منتهي'], ['stale', 'البيانات قديمة']]) {
+    activity.handleChange({ target: { id: 'activityDemoStatus', value: status } });
+    assert.match(activity.moreView(), new RegExp(label));
+  }
+  activity.handleChange({ target: { id: 'activityDemoStatus', value: 'awaiting-first-sync' } });
+  assert.match(activity.activityWeekCard(), /لا بيانات/, 'a week without samples is distinct from measured zero');
+  activity.handleChange({ target: { id: 'activityDemoStatus', value: 'offline' } });
+  const oldReadAt = activity.activityProvider.readOverview(activity.today()).today.readAt;
+  assert.equal(clock - new Date(oldReadAt).getTime(), 2 * 86400000, 'offline state exposes an explicitly old last-read time');
+  activity.activityProvider.disconnect();
+  const disconnected = activity.activityProvider.readOverview(activity.today());
+  assert.equal(disconnected.status, 'unbound');
+  assert.equal(disconnected.today.count, snapshot.today.count, 'disconnect retains last reading and timestamp in memory');
+  assert.equal(disconnected.today.readAt, oldReadAt, 'rerender and disconnect do not relabel stale data as fresh');
+  assert.equal(JSON.stringify(activity.getState()), primaryBefore, 'provider operations do not change workouts, manual minutes, habits or other primary records');
+  assert.equal(data.has('fit-activity-demo-v1'), false, 'demo data has no local-storage key');
+  assert.match(activity.moreView(), /لا يوجد حساب مربوط في العرض التجريبي/);
+  const beforeMidnight = new Clock(2026, 11, 8, 23, 59);
+  const afterMidnight = new Clock(2026, 11, 9, 0, 1);
+  const dateProvider = activity.FitActivity.createDemoActivityProvider({ now: () => new Clock(beforeMidnight.getTime()) });
+  const dayOne = dateProvider.readOverview().today.date;
+  const rolloverProvider = activity.FitActivity.createDemoActivityProvider({ now: () => new Clock(afterMidnight.getTime()) });
+  const dayTwo = rolloverProvider.readOverview().today.date;
+  assert.notEqual(dayOne, dayTwo, 'provider follows local device date across midnight');
+  console.log('PASS: activity demo isolation, statuses, zero and missing samples, optional goal, idempotent sync, disconnect, and local-day rollover');
 }
