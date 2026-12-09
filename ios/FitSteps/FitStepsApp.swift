@@ -92,6 +92,10 @@ struct StepsView: View {
     var body: some View {
         NavigationStack {
             List {
+                Section("بيانات صحتي") {
+                    NavigationLink("عرض فئات صحتي") { HealthDataView() }
+                }
+                TodayHealthSummary(refreshSteps: { await model.read(requestAccess: false) })
                 Section("خطوات اليوم") {
                     if let today = model.days.last, let count = today.count {
                         Text("\(count.formatted()) خطوة").font(.largeTitle).bold()
@@ -128,7 +132,7 @@ struct StepsView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .navigationTitle("فيت وجدان · الخطوات")
+            .navigationTitle("اليوم · فيت وجدان")
         }
     }
 
@@ -140,6 +144,314 @@ struct StepsView: View {
         case .noVisibleSamples: Text("ما ظهرت قراءة. تحققي من وجود خطوات اليوم وإذن القراءة في «صحتي».")
         case .loaded: EmptyView()
         case .failed: Text("تعذّرت القراءة. تحققي من «صحتي» وجرّبي تحديثها.")
+        }
+    }
+}
+
+import SwiftUI
+import HealthKit
+
+private struct HealthMetric: Identifiable, Sendable {
+    let id: String
+    let name: String
+    let unit: String?
+    var type: HKSampleType? {
+        if id == "Workout" { return HKObjectType.workoutType() }
+        if unit != nil {
+            return HKObjectType.quantityType(forIdentifier: .init(rawValue: "HKQuantityTypeIdentifier" + id))
+        }
+        return HKObjectType.categoryType(forIdentifier: .init(rawValue: "HKCategoryTypeIdentifier" + id))
+    }
+    static func q(_ id: String, _ name: String, _ unit: String) -> Self { .init(id: id, name: name, unit: unit) }
+    static func c(_ id: String, _ name: String) -> Self { .init(id: id, name: name, unit: nil) }
+}
+
+private struct HealthGroup: Identifiable, Sendable {
+    let id: String
+    let metrics: [HealthMetric]
+    static let all: [Self] = [
+        .init(id: "الدورة الشهرية والأعراض", metrics: [
+            .c("MenstrualFlow","تدفق الدورة"), .c("IntermenstrualBleeding","تبقيع بين الدورات"),
+            .c("AbdominalCramps","تقلصات البطن"), .c("Bloating","الانتفاخ"),
+            .c("BreastPain","ألم الثدي"), .c("Headache","الصداع"), .c("Fatigue","التعب"),
+            .c("Acne","حب الشباب"), .c("MoodChanges","تغيّر المزاج"),
+            .c("CervicalMucusQuality","إفرازات عنق الرحم"), .c("OvulationTestResult","سجلات اختبار الإباضة"),
+            .q("BasalBodyTemperature","حرارة الجسم الأساسية","degC")
+        ]),
+        .init(id: "الحركة والتمارين", metrics: [
+            .q("StepCount","الخطوات","count"), .q("DistanceWalkingRunning","مسافة المشي والجري","km"),
+            .q("FlightsClimbed","الطوابق","count"), .q("AppleExerciseTime","دقائق التمرين","min"),
+            .q("AppleStandTime","دقائق الوقوف","min"), .q("ActiveEnergyBurned","السعرات النشطة","kcal"),
+            .q("BasalEnergyBurned","طاقة الراحة","kcal"), .c("Workout","سجل التمارين"),
+            .q("WalkingSpeed","سرعة المشي","m/s"), .q("DistanceCycling","مسافة الدراجة","km")
+        ]),
+        .init(id: "النوم", metrics: [.c("SleepAnalysis","فترات النوم ومراحله")]),
+        .init(id: "القلب والتنفس", metrics: [
+            .q("HeartRate","نبض القلب","count/min"), .q("RestingHeartRate","نبض الراحة","count/min"),
+            .q("WalkingHeartRateAverage","متوسط النبض أثناء المشي","count/min"),
+            .q("HeartRateVariabilitySDNN","تغيّر نبض القلب","ms"),
+            .q("RespiratoryRate","معدل التنفس","count/min"), .q("OxygenSaturation","تشبع الأكسجين","%"),
+            .q("BloodPressureSystolic","الضغط الانقباضي","mmHg"), .q("BloodPressureDiastolic","الضغط الانبساطي","mmHg"),
+            .q("VO2Max","اللياقة القلبية التنفسية","mL/kg*min")
+        ]),
+        .init(id: "القياسات", metrics: [
+            .q("BodyMass","الوزن","kg"), .q("Height","الطول","cm"), .q("BodyMassIndex","مؤشر كتلة الجسم","count"),
+            .q("BodyFatPercentage","نسبة الدهون","%"), .q("LeanBodyMass","كتلة الجسم الخالية من الدهون","kg"),
+            .q("WaistCircumference","محيط الخصر","cm"), .q("BodyTemperature","حرارة الجسم","degC")
+        ]),
+        .init(id: "التغذية والماء", metrics: [
+            .q("DietaryWater","الماء","mL"), .q("DietaryEnergyConsumed","السعرات الغذائية","kcal"),
+            .q("DietaryProtein","البروتين","g"), .q("DietaryCarbohydrates","الكربوهيدرات","g"),
+            .q("DietaryFatTotal","الدهون","g"), .q("DietaryFiber","الألياف","g"),
+            .q("DietarySugar","السكر","g"), .q("DietarySodium","الصوديوم","mg"), .q("DietaryCaffeine","الكافيين","mg")
+        ]),
+        .init(id: "السمع والرفاه", metrics: [
+            .q("HeartRateRecoveryOneMinute","تعافي النبض بعد دقيقة","count/min"),
+            .q("HeadphoneAudioExposure","التعرّض لصوت السماعات","dBASPL"),
+            .q("EnvironmentalAudioExposure","ضوضاء المحيط","dBASPL"),
+            .c("MindfulSession","جلسات اليقظة"), .c("HandwashingEvent","سجلات غسل اليدين")
+        ])
+    ]
+}
+
+private struct HealthReading: Identifiable, Sendable {
+    let id = UUID()
+    let date: Date
+    let value: String
+}
+
+@MainActor
+private final class HealthReader: ObservableObject {
+    @Published var readings: [String: [HealthReading]] = [:]
+    @Published var failed: Set<String> = []
+    @Published var busy = false
+    @Published var ran = false
+    @Published var authorizationError = false
+    private let store = HKHealthStore()
+    private var revision = UUID()
+
+    func clear() {
+        revision = UUID()
+        readings = [:]
+        failed = []
+        busy = false
+        ran = false
+        authorizationError = false
+    }
+
+    func load(_ group: HealthGroup, request: Bool, todayOnly: Bool = false, latestOnly: Bool = false) async {
+        guard !busy, HKHealthStore.isHealthDataAvailable() else { return }
+        clear()
+        busy = true
+        let ticket = revision
+        let supported = group.metrics.compactMap { m in m.type.map { (m, $0) } }
+        let types = Set<HKObjectType>(supported.map { $0.1 })
+        do {
+            if request, !types.isEmpty { try await store.requestAuthorization(toShare: [], read: types) }
+        } catch {
+            if ticket == revision { authorizationError = true; busy = false }
+            return
+        }
+        let now = Date()
+        let period = group.id == "الدورة الشهرية والأعراض" ? 180 : 30
+        let start = todayOnly ? Calendar.current.startOfDay(for: now) : (Calendar.current.date(byAdding: .day, value: -period, to: now) ?? now)
+        let bounds = HKQuery.predicateForSamples(withStart: start, end: now, options: todayOnly ? .strictStartDate : [])
+        var next: [String: [HealthReading]] = [:]
+        var errors: Set<String> = []
+        for (metric, type) in supported {
+            guard ticket == revision else { return }
+            guard !Task.isCancelled else { clear(); return }
+            do {
+                next[metric.id] = try await loadRows(metric, type: type, bounds: bounds, limit: (todayOnly || latestOnly) ? 1 : 15)
+            } catch {
+                errors.insert(metric.id)
+            }
+        }
+        guard ticket == revision && !Task.isCancelled else { return }
+        readings = next
+        failed = errors
+        busy = false
+        ran = true
+    }
+
+    private func loadRows(_ metric: HealthMetric, type: HKSampleType, bounds: NSPredicate, limit: Int) async throws -> [HealthReading] {
+        try await withCheckedThrowingContinuation { continuation in
+            let query = HKSampleQuery(sampleType: type, predicate: bounds, limit: limit,
+                sortDescriptors: [.init(key: HKSampleSortIdentifierStartDate, ascending: false)]) { _, samples, error in
+                if let error { continuation.resume(throwing: error); return }
+                continuation.resume(returning: (samples ?? []).map { sample in
+                    HealthReading(date: sample.startDate, value: Self.value(sample, metric: metric))
+                })
+            }
+            store.execute(query)
+        }
+    }
+
+    nonisolated private static func value(_ sample: HKSample, metric: HealthMetric) -> String {
+        if let quantity = sample as? HKQuantitySample, let unit = metric.unit {
+            let hk = unit == "mL/kg*min" ? HKUnit.literUnit(with: .milli).unitDivided(by: HKUnit.gramUnit(with: .kilo).unitMultiplied(by: .minute())) : unit == "dBASPL" ? .decibelAWeightedSoundPressureLevel() : HKUnit(from: unit)
+            guard quantity.quantity.is(compatibleWith: hk) else { return "الوحدة غير متاحة" }
+            let n = quantity.quantity.doubleValue(for: hk) * (unit == "%" ? 100 : 1)
+            guard n.isFinite else { return "قيمة غير متاحة" }
+            let labels = ["count": "", "%": "%", "degC": "°م", "kcal": "سعرة", "min": "د", "count/min": "في الدقيقة"]
+            return "\(n.formatted(.number.precision(.fractionLength(0...2)))) \(labels[unit] ?? unit)"
+        }
+        if let workout = sample as? HKWorkout {
+            return "تمرين · \((workout.duration / 60).formatted(.number.precision(.fractionLength(0...1)))) د"
+        }
+        guard let category = sample as? HKCategorySample else { return "سجل من صحتي" }
+        if metric.id == "MenstrualFlow" {
+            switch HKCategoryValueMenstrualFlow(rawValue: category.value) {
+            case .light: return "خفيف"
+            case .medium: return "متوسط"
+            case .heavy: return "غزير"
+            case .some(.none): return "لا تدفق مسجّل"
+            default: return "تدفق غير محدد"
+            }
+        }
+        if metric.id == "SleepAnalysis" {
+            let stage: String
+            switch HKCategoryValueSleepAnalysis(rawValue: category.value) {
+            case .awake: stage = "استيقاظ"
+            case .inBed: stage = "في السرير"
+            case .asleepCore: stage = "نوم أساسي"
+            case .asleepDeep: stage = "نوم عميق"
+            case .asleepREM: stage = "نوم حركة العين السريعة"
+            default: stage = "نوم غير مفصّل"
+            }
+            return "\(stage) · \(Int(max(0, sample.endDate.timeIntervalSince(sample.startDate) / 60))) د"
+        }
+        return "سجل من صحتي"
+    }
+}
+
+struct HealthDataView: View {
+    var body: some View {
+        List {
+            Section {
+                Text("اختاري فئة، واسمحي فقط للبيانات اللي تبينها. القراءة على الآيفون وما نرفع بياناتك أو نعدّلها في «صحتي».")
+                Text("مو كل شيء في «صحتي» متاح للتطبيقات. النسخة هذي ما تستورد السجلات الطبية أو الأدوية أو مسارات المواقع.")
+                    .foregroundStyle(.secondary)
+            }
+            Section("الفئات") {
+                ForEach(HealthGroup.all) { group in
+                    NavigationLink(group.id) { HealthGroupView(group: group) }
+                }
+            }
+        }
+        .navigationTitle("بيانات صحتي")
+    }
+}
+
+private struct HealthGroupView: View {
+    let group: HealthGroup
+    @StateObject var reader = HealthReader()
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        List {
+            Section {
+                if HKHealthStore.isHealthDataAvailable() {
+                    Button("اختيار إذن القراءة") { Task { await reader.load(group, request: true) } }
+                        .disabled(reader.busy)
+                    Button("تحديث القراءة") { Task { await reader.load(group, request: false) } }
+                        .disabled(reader.busy)
+                    if reader.busy { ProgressView("جارٍ القراءة") }
+                    if reader.authorizationError { Text("تعذّر طلب الإذن. راجعي إعدادات «صحتي».") }
+                } else {
+                    Text("قراءة صحتي غير متاحة على هذا الجهاز.")
+                }
+                Text("آخر ١٥ سجلًا لكل نوع. \(group.id == "الدورة الشهرية والأعراض" ? "خلال آخر ١٨٠ يومًا" : "خلال آخر ٣٠ يومًا"). القراءات هنا سجلات منفصلة، مو مجاميع يومية.")
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(group.metrics) { metric in
+                Section(metric.name) {
+                    if metric.type == nil { Text("النوع غير متاح على هذا الإصدار.").foregroundStyle(.secondary) }
+                    else if reader.failed.contains(metric.id) { Text("تعذرت القراءة.") }
+                    else if let rows = reader.readings[metric.id], !rows.isEmpty {
+                        ForEach(rows) { row in
+                            LabeledContent(row.date.formatted(date: .abbreviated, time: .shortened), value: row.value)
+                        }
+                    } else if reader.ran { Text("ما ظهرت سجلات. قد تكون غير متوفرة أو إذن قراءتها غير مفعّل.") }
+                    else { Text("لم يُقرأ النوع بعد.").foregroundStyle(.secondary) }
+                }
+            }
+            if reader.ran { Button("إخفاء القراءات", role: .destructive) { reader.clear() } }
+        }
+        .navigationTitle(group.id)
+        .onDisappear { reader.clear() }
+        .onChange(of: scenePhase) { state in if state == .background { reader.clear() } }
+    }
+}
+
+
+    
+
+struct TodayHealthSummary: View {
+    let refreshSteps: () async -> Void
+    @StateObject private var reader = HealthReader()
+    @Environment(\.scenePhase) private var phase
+    @State private var showCycle = false
+
+    private let highlights: [[String]] = [
+        ["MenstrualFlow"], ["Workout", "ActiveEnergyBurned"], ["SleepAnalysis"],
+        ["HeartRate", "RestingHeartRate", "RespiratoryRate"], ["BodyMass"],
+        ["DietaryWater", "DietaryEnergyConsumed"], ["HeadphoneAudioExposure", "MindfulSession"]
+    ]
+
+    private func refresh() async {
+        let ids = Set(highlights.dropFirst().flatMap { $0 } + (showCycle ? highlights[0] : []))
+        let metrics = HealthGroup.all.flatMap(\.metrics).filter { ids.contains($0.id) }
+        await reader.load(.init(id: showCycle ? "الدورة الشهرية والأعراض" : "ملخص صحتي", metrics: metrics),
+                          request: false, latestOnly: true)
+        await refreshSteps()
+    }
+
+    var body: some View {
+        Section("ملخص صحتي") {
+            Button("تحديث كل القراءات") { Task { await refresh() } }
+                .disabled(reader.busy || !HKHealthStore.isHealthDataAvailable())
+            if reader.busy { ProgressView("جارٍ التحديث") }
+            Text("كل بطاقة تعرض أحدث سجل وتاريخه، مو مجموع اليوم. إجمالي الخطوات يظهر في قسمه.")
+                .foregroundStyle(.secondary)
+            Toggle("إظهار سجل الدورة في الملخص", isOn: $showCycle)
+                .disabled(reader.busy)
+                .onChange(of: showCycle) { value in
+                    if value { Task { await refresh() } }
+                }
+        }
+        ForEach(HealthGroup.all.indices, id: \.self) { index in
+            let group = HealthGroup.all[index]
+            Section(group.id) {
+                if index == 0 && !showCycle {
+                    Text("سجل الدورة مخفي في الملخص للخصوصية.").foregroundStyle(.secondary)
+                } else {
+                    ForEach(group.metrics.filter { highlights[index].contains($0.id) }) { metric in
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(metric.name).font(.headline)
+                            if let row = reader.readings[metric.id]?.first {
+                                Text(row.value)
+                                Text(row.date.formatted(date: .abbreviated, time: .shortened))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            } else if reader.failed.contains(metric.id) {
+                                Text("تعذّرت القراءة.")
+                            } else if reader.ran {
+                                Text("ما ظهر سجل حديث.").foregroundStyle(.secondary)
+                            } else if !reader.busy {
+                                Text("بانتظار التحديث.").foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+                NavigationLink("عرض التفاصيل والأذونات") { HealthGroupView(group: group) }
+                    .accessibilityLabel("عرض تفاصيل وأذونات \(group.id)")
+            }
+        }
+        .onChange(of: phase) { state in
+            if state == .background {
+                showCycle = false
+                reader.clear()
+            }
         }
     }
 }
