@@ -142,7 +142,8 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
             <label class="field">كم وقتك؟<select name="minutes">
               ${[['','أي وقت'],['5','٥ دقائق'],['10','١٠ دقائق'],['15','١٥ دقيقة'],['30','٣٠ دقيقة']].map(([id, label]) =>
                 `<option value="${id}" ${filters.minutes === id ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div>
-            <label class="field">وش متوفر عندك؟<input name="pantry" maxlength="350" placeholder="خبز، خيار، تونة" value="${esc(filters.pantry.join('، '))}"></label>
+            <label class="field">وش متوفر عندك؟ افصلي المكونات بأسطر أو فواصل
+              <textarea name="pantry" rows="2" maxlength="350" placeholder="خبز، خيار، تونة">${esc(filters.pantry.join('\n'))}</textarea></label>
             <label class="fit-check"><input type="checkbox" name="readyOnly"${filters.readyOnly ? ' checked' : ''}> اعرضي الوجبات اللي كل مكوناتها متوفرة</label>
             <button type="submit" class="btn secondary small">عرض الخيارات</button>
           </form>
