@@ -209,13 +209,17 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
     const calorieCount = meals.filter(hasLoggedCalories).length;
     const calorieSum = fmt(sum.cal);
     const partial = calorieCount > 0 && (calorieCount < meals.length || meals.some(meal => meal.draft));
-    const calorieLabel = partial ? calorieSum + ' سعرة · سجل جزئي' : calorieSum + ' / ' + fmt(t.cal) + ' سعرة';
+    const calorieLabel = calorieSum + ' سعرة' + (partial ? ' · سجل جزئي' : '');
+    const remaining = meals.length && (!calorieCount || partial) ? null : t.cal - sum.cal;
+    const balance = remaining === null ? 'يظهر بعد إكمال تسجيل السعرات' :
+      remaining < 0 ? 'فوق الهدف بـ ' + fmt(-remaining) + ' سعرة' : fmt(remaining) + ' سعرة';
     return `<div class="feature-section"><div class="pills">
       ${[['high', 'أعلى كارب'], ['medium', 'متوسط كارب']].map(([id, label]) =>
         `<button class="pill ${foodType() === id ? 'active' : ''}" data-food-mode="${id}" aria-pressed="${foodType() === id}">${label}</button>`).join('')}</div>
+      <div class="metric-row"><span>هدف اليوم</span><strong>${fmt(t.cal)} سعرة</strong></div>
       <div class="metric-row"><span>السعرات المسجّلة</span><strong>${calorieCount ? calorieLabel : 'غير مسجّلة'}</strong></div>
       ${partial ? `<p class="subtle">وجبات بسعرات مسجّلة · ${fmt(calorieCount)} من ${fmt(meals.length)}</p>` : ''}
-      ${!calorieCount || partial ? `<p class="subtle">الهدف اليومي ${fmt(t.cal)} سعرة</p>` : ''}
+      <div class="metric-row"><span>الباقي من الهدف</span><strong>${balance}</strong></div>
       ${[['protein', 'بروتين', 'p'], ['carbs', 'كارب', 'c'], ['fat', 'دهون', 'f']].map(([key, label, target]) =>
         `<div class="metric-row"><span>${label}</span><strong>${coverage[key] ? fmt(sum[key], 1) + ' / ' + fmt(t[target]) + ' جم' : 'غير مكتمل'}</strong></div>`).join('')}
       <p class="subtle">الأهداف قابلة للتعديل حسب احتياجك. الأرقام المسجلة من مدخلاتك وملصقات المنتجات.</p></div>`;
