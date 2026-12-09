@@ -410,16 +410,20 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
         'انتهت الخمس دقائق. سجّلي ما سويتيه.';
     }
     const reminder = get().reminder;
-    if (!reminder || entry || lastReminder === date || document.visibilityState === 'hidden') return;
-    if (date < planAnchor().date || planDay(date) === 6) return;
+    if (!reminder || entry || document.visibilityState === 'hidden') return;
 
     const [hour, minute] = reminder.split(':').map(Number);
     const now = new Date();
     const elapsed = (now.getHours() - hour) * 60 + now.getMinutes() - minute;
-    if (elapsed < 0 || elapsed >= 30 || needsReview()) return;
+    const afterMidnight = elapsed < 0;
+    if (elapsed + (afterMidnight ? 24 * 60 : 0) >= 30) return;
+    const scheduledDate = afterMidnight ? dayOffset(date, -1) : date;
+    if (scheduledDate === lastReminder || scheduledDate < planAnchor().date || planDay(scheduledDate) === 6 ||
+        get().sessions[scheduledDate] || needsReview()) return;
 
-    lastReminder = date;
-    toast('موعد تذكير التمرين. افتحي خطة اليوم وشوفي الخيارات المتاحة.');
+    lastReminder = scheduledDate;
+    toast(afterMidnight ? 'موعد تذكير التمرين كان قبل منتصف الليل. افتحي خطتك وشوفي الخيارات المتاحة.' :
+      'موعد تذكير التمرين. افتحي خطة اليوم وشوفي الخيارات المتاحة.');
   }
 
   function progress() {

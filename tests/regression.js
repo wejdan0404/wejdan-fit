@@ -170,6 +170,30 @@ checkReminder(false);
 setReminderClock(19, 18, 35);
 assert.equal(reminderEnv.routines.needsReview(), true);
 checkReminder(false);
+
+setReminderClock(20, 23, 40);
+reminderEnv.importJSON({ text: JSON.stringify({
+  settings: { setupComplete: true, startDate: '2026-12-21' },
+  weights: [], meals: [], workouts: {}, program: { reminder: '23:50' }
+}) });
+setReminderClock(21, 0, 5);
+checkReminder(false);
+setReminderClock(22, 0, 5);
+reminderEnv.document.visibilityState = 'hidden';
+checkReminder(false);
+reminderEnv.document.visibilityState = 'visible';
+checkReminder(true);
+checkReminder(false);
+setReminderClock(23, 0, 20);
+checkReminder(false);
+setReminderClock(23, 23, 40);
+submit(reminderEnv, 'fitScheduleForm', { day: '6' });
+setReminderClock(24, 0, 5);
+checkReminder(false);
+setReminderClock(24, 23, 40);
+submit(reminderEnv, 'fitStartForm', { activity: 'rest' });
+setReminderClock(25, 0, 5);
+checkReminder(false);
 clock = beforeReminderTests;
 
 env.importJSON({ text: JSON.stringify({
