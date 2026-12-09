@@ -714,10 +714,10 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
       const eventDate = dayOffset(date, i);
       if (planDay(eventDate) === 6) continue;
       const compact = eventDate.replace(/-/g, '');
-      events.push('BEGIN:VEVENT', 'UID:wejdan-fit-' + compact + '@wejdan-fit', 'DTSTAMP:' + nowStamp,
+      events.push('BEGIN:VEVENT', 'UID:fit-review-20261209-' + compact + '@wejdan-fit', 'DTSTAMP:' + nowStamp,
         'DTSTART:' + compact + 'T' + clock, 'DURATION:PT5M', 'RRULE:FREQ=WEEKLY',
-        'SUMMARY:WEJDAN FIT', 'BEGIN:VALARM', 'TRIGGER:PT0M', 'ACTION:DISPLAY',
-        'DESCRIPTION:WEJDAN FIT', 'END:VALARM', 'END:VEVENT');
+        'SUMMARY:WEJDAN FIT - معاينة', 'BEGIN:VALARM', 'TRIGGER:PT0M', 'ACTION:DISPLAY',
+        'DESCRIPTION:WEJDAN FIT - موعد تجريبي', 'END:VALARM', 'END:VEVENT');
     }
     return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//WEJDAN FIT//Workout Reminders//AR',
       ...events, 'END:VCALENDAR', ''].join('\r\n');
@@ -729,7 +729,7 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
     const url = URL.createObjectURL(new Blob([contents], { type: 'text/calendar;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'WEJDAN-FIT-reminders.ics';
+    link.download = 'WEJDAN-FIT-demo-reminders.ics';
     document.body.append(link);
     link.click();
     link.remove();
