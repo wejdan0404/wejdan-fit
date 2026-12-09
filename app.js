@@ -4,7 +4,7 @@
 (()=>{
 'use strict';
 const { createRoutines, restoreProgram, programDefaults } = window.FitRoutines;
-const { createMeals, restoreFood, defaults: foodDefaults } = window.FitMeals;
+const { createMeals, restoreFood, defaults: foodDefaults, isRecordedNutrient } = window.FitMeals;
 const KEY='wejdan-fit-app-v1';
 const BASE={version:1,settings:{startDate:'2026-11-23',startWeight:0,targetWeight:0,height:0,age:0,setupComplete:false,activity:'قليل جدًا',goalHigh:1650,goalMedium:1500,protein:100,carbHigh:200,carbMedium:140,fatHigh:50,fatMedium:60,trainingSets:1,theme:'light'},weights:[],meals:[],habits:{},workouts:{},foodModes:{},feelings:{},program:programDefaults(),foodPlan:foodDefaults()};
 const deep=x=>JSON.parse(JSON.stringify(x));
@@ -15,7 +15,7 @@ function migrate(raw) {
     weights: Array.isArray(raw.weights) ? raw.weights : [],
     meals: Array.isArray(raw.meals) ? raw.meals : [],
     habits: raw.habits || {}, workouts: raw.workouts || {}, foodModes: raw.foodModes || {},
-    program: restoreProgram(raw.program, validDate), foodPlan: restoreFood(raw.foodPlan, validDate, validNumber) };
+    program: restoreProgram(raw.program, validDate), foodPlan: restoreFood(raw.foodPlan, validDate) };
 }
 function parseSaved() {
   try {
@@ -45,8 +45,20 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(state));updateSaveIn
 function foodType(d=today()){if(state.foodModes[d])return state.foodModes[d];const day=new Date(d+'T12:00:00').getDay();return [1,4,6].includes(day)?'high':'medium'}
 function targets(d=today()){const high=foodType(d)==='high';return {type:high?'أعلى كارب':'متوسط كارب',cal:high?n(state.settings.goalHigh):n(state.settings.goalMedium),p:n(state.settings.protein),c:high?n(state.settings.carbHigh):n(state.settings.carbMedium),f:high?n(state.settings.fatHigh):n(state.settings.fatMedium)}}
 function todayMeals(d=today()){return state.meals.filter(x=>x.date===d)}
-function nutrientTotal(d=today()){return todayMeals(d).reduce((a,x)=>{['cal','protein','carbs','fat'].forEach(k=>a[k]+=n(x[k]));return a},{cal:0,protein:0,carbs:0,fat:0})}
-function nutrientCoverage(d=today()){const meals=todayMeals(d);return Object.fromEntries(['cal','protein','carbs','fat'].map(k=>[k,meals.length>0&&meals.every(m=>m[k]!==null&&m[k]!==undefined&&Number.isFinite(Number(m[k])))]))}
+const nutrientKeys = ['cal', 'protein', 'carbs', 'fat'];
+function nutrientTotal(date = today()) {
+  const total = { cal: 0, protein: 0, carbs: 0, fat: 0 };
+  for (const meal of todayMeals(date)) {
+    for (const key of nutrientKeys) {
+      if (isRecordedNutrient(meal, key)) total[key] += Number(meal[key]);
+    }
+  }
+  return total;
+}
+function nutrientCoverage(date = today()) {
+  const meals = todayMeals(date);
+  return Object.fromEntries(nutrientKeys.map(key => [key, meals.length > 0 && meals.every(meal => isRecordedNutrient(meal, key))]));
+}
 function workoutFinished(){return Object.values(state.workouts).filter(x=>x.finished).length}
 function lastWeight(){const weights=state.weights.filter(x=>Number.isFinite(Number(x.kg))).sort((a,b)=>a.date.localeCompare(b.date));return weights.length?n(weights[weights.length-1].kg):n(state.settings.startWeight)}
 function progressPct(){const goal=n(state.settings.startWeight)-n(state.settings.targetWeight);return goal<=0?0:Math.max(0,Math.min(100,((n(state.settings.startWeight)-lastWeight())/goal)*100))}
@@ -80,11 +92,24 @@ function homeView() {
         <button class="btn secondary" data-action="open-habit">سجّلي عاداتك</button></section>
     </div>`;
 }
-function weeklySnapshot(){const days=Array.from({length:7},(_,i)=>dayOffset(today(),-i));const from=days[6],to=days[0];const workouts=Object.entries(state.workouts).filter(([key,w])=>w?.finished&&key.slice(0,10)>=from&&key.slice(0,10)<=to).length;const meals=state.meals.filter(m=>m.date>=from&&m.date<=to).length;const walk=days.reduce((sum,d)=>sum+n(state.habits[d]?.walk),0);const sleep=days.map(d=>state.habits[d]?.sleep).filter(x=>validNumber(x,0,24));const avg=sleep.length?sleep.reduce((a,b)=>a+Number(b),0)/sleep.length:null;const weights=state.weights.filter(x=>validNumber(x.kg,25,350)&&x.date>=from&&x.date<=to).sort((a,b)=>a.date.localeCompare(b.date));return {from,to,workouts,meals,walk,avgSleep:avg,weightEntries:weights.length}}
+function weeklySnapshot() {
+  const to = today();
+  const days = Array.from({ length: 7 }, (_, i) => dayOffset(to, -i));
+  const from = days[6];
+  const workouts = Object.entries(state.workouts).filter(([key, workout]) =>
+    workout?.finished && key.slice(0, 10) >= from && key.slice(0, 10) <= to).length;
+  const meals = state.meals.filter(meal => meal.date >= from && meal.date <= to).length;
+  const walk = days.map(date => state.habits[date]?.walk).filter(value => validNumber(value, 0, 600));
+  const sleep = days.map(date => state.habits[date]?.sleep).filter(value => validNumber(value, 0, 24));
+  const walkTotal = walk.length ? walk.reduce((sum, value) => sum + Number(value), 0) : null;
+  const avgSleep = sleep.length ? sleep.reduce((sum, value) => sum + Number(value), 0) / sleep.length : null;
+  const weights = state.weights.filter(entry => validNumber(entry.kg, 25, 350) && entry.date >= from && entry.date <= to);
+  return { from, to, workouts, meals, walk: walkTotal, avgSleep, sleepDays: sleep.length, weightEntries: weights.length };
+}
 function progressView(){const weight=lastWeight(),loss=Math.max(0,n(state.settings.startWeight)-weight),progress=progressPct(),weights=state.weights.slice().sort((a,b)=>a.date.localeCompare(b.date)),act=activityDates().size,days=activeWeekDays(),hab=state.habits[today()]||{},completed=workoutFinished();return `${pageHeader('تقدّمك يستاهل الاحتفال','نقيس التقدم بإنجازاتك وصحتك وقوتك، مو برقم الميزان وحده.','YOUR JOURNEY')}
 <section class="grid four"><article class="card kpi"><div class="label">وزنك الحالي</div><div class="big"><span class="num">${weight ? fmt(weight,1) : '—'}</span> <small>كجم</small></div></article><article class="card kpi"><div class="label">التغير من البداية</div><div class="big"><span class="num">${state.settings.startWeight && weight ? fmt(loss,1) : '—'}</span> <small>كجم</small></div></article><article class="card kpi"><div class="label">إكمال حصص المقاومة</div><div class="big">${fmt(completed)} <small>حصة</small></div></article><article class="card kpi"><div class="label">أيام المتابعة</div><div class="big">${fmt(act)} <small>يوم</small></div></article></section>
 <section class="grid two" style="margin-top:19px;align-items:start"><article class="card"><div class="card-header"><h2>تطور الوزن</h2><span class="tag outline">${state.settings.targetWeight ? 'الهدف ' + fmt(state.settings.targetWeight) + ' كجم' : 'اختياري'}</span></div>${weightChart(weights)}<div class="soft-rule"></div><form id="weightForm"><div class="form-row"><label class="field">التاريخ<input type="date" name="date" required value="${today()}"/></label><label class="field">الوزن (كجم)<input type="number" name="kg" min="25" max="350" step="0.1" required placeholder="مثال: 79.5"/></label><button class="btn primary" type="submit">حفظ</button></div></form><p class="subtle">سجّلي وزنك عند رغبتك، ويفضل في ظروف قياس متشابهة. التذبذب اليومي طبيعي.</p></article>
-<article class="card"><div class="card-header"><h2>رعاية جسمك اليوم</h2><span class="tag outline">الراحة إنجاز</span></div><form id="habitForm"><div class="form-grid"><label class="field">مشي مريح (دقيقة)<input type="number" name="walk" min="0" max="600" step="1" value="${n(hab.walk)}" /></label><label class="field">النوم (ساعة)<input type="number" name="sleep" min="0" max="24" step="0.5" value="${n(hab.sleep)}" /></label><label class="field">أكواب ماء (اختياري)<input type="number" name="water" min="0" max="40" step="1" value="${n(hab.water)}" /></label><label class="field">طاقة اليوم<select name="energy">${[['','بدون تقييم'],['1','قليلة جدًا'],['2','قليلة'],['3','متوسطة'],['4','جيدة'],['5','ممتازة']].map(([v,l])=>`<option value="${v}" ${String(hab.energy||'')===v?'selected':''}>${l}</option>`).join('')}</select></label></div><label class="field" style="margin-top:12px">ملاحظة لجسمك أو مزاجك<textarea name="note" placeholder="كيف كان جسمك اليوم؟ هل احتجتِ راحة؟">${esc(hab.note||'')}</textarea></label><div class="actions-row" style="margin-top:12px"><button class="btn primary" type="submit">${I('heart')} حفظ اليوم</button><span class="subtle">ما فيه هدف ماء أو مشي مفروض عليك</span></div></form></article></section>
+<article class="card"><div class="card-header"><h2>رعاية جسمك اليوم</h2><span class="tag outline">الراحة إنجاز</span></div><form id="habitForm"><p class="subtle">سجّلي اللي يناسبك واتركي الباقي فاضي.</p><div class="form-grid">${habitNumberFields(hab)}<label class="field">طاقة اليوم<select name="energy">${[['','بدون تقييم'],['1','قليلة جدًا'],['2','قليلة'],['3','متوسطة'],['4','جيدة'],['5','ممتازة']].map(([v,l])=>`<option value="${v}" ${String(hab.energy||'')===v?'selected':''}>${l}</option>`).join('')}</select></label></div><label class="field" style="margin-top:12px">ملاحظة لجسمك أو مزاجك<textarea name="note" placeholder="كيف كان جسمك اليوم؟ هل احتجتِ راحة؟">${esc(hab.note||'')}</textarea></label><div class="actions-row" style="margin-top:12px"><button class="btn primary" type="submit">${I('heart')} حفظ اليوم</button><span class="subtle">ما فيه هدف ماء أو مشي مفروض عليك</span></div></form></article></section>
 ${routines.progress()}
 ${food.review()}
 <section class="card" style="margin-top:19px"><div class="card-header"><h2>سجل جلسات A وB السابقة</h2><span class="tag outline">آخر 12 جلسة</span></div>${workoutHistory()}</section>
@@ -144,7 +169,18 @@ function mealModal(idea = null, calculated = null, { editSaved = false } = {}) {
     <button class="btn primary block" type="submit">حفظ الوجبة</button>
   </form>`);
 }
-function habitModal(){const h=state.habits[today()]||{};openModal('كيف كان جسمك اليوم؟',`<form id="habitForm"><div class="form-grid"><label class="field">مشي مريح (دقيقة)<input type="number" name="walk" min="0" max="600" step="1" value="${n(h.walk)}"></label><label class="field">ساعات النوم<input type="number" name="sleep" min="0" max="24" step="0.5" value="${n(h.sleep)}"></label><label class="field">ماء (أكواب اختيارية)<input type="number" name="water" min="0" max="40" step="1" value="${n(h.water)}"></label><label class="field">طاقة اليوم<select name="energy">${[['','بدون تقييم'],['1','منخفضة جدًا'],['2','منخفضة'],['3','عادية'],['4','جيدة'],['5','عالية']].map(([v,l])=>`<option value="${v}" ${String(h.energy||'')===v?'selected':''}>${l}</option>`).join('')}</select></label></div><label class="field" style="margin-top:12px">ملاحظة لطيفة<textarea name="note">${esc(h.note||'')}</textarea></label><button class="btn primary block" style="margin-top:12px" type="submit">حفظ يومي ✳</button></form>`)}
+const habitMeasures = [
+  { key: 'walk', label: 'مشي مريح (دقيقة)', max: 600, step: 1 },
+  { key: 'sleep', label: 'النوم (ساعة)', max: 24, step: 0.5 },
+  { key: 'water', label: 'الماء (كوب)', max: 40, step: 1 }
+];
+function habitNumberFields(habits) {
+  return habitMeasures.map(({ key, label, max, step }) => {
+    const value = validNumber(habits[key], 0, max) ? Number(habits[key]) : '';
+    return `<label class="field">${label}<input type="number" name="${key}" min="0" max="${max}" step="${step}" value="${value}"></label>`;
+  }).join('');
+}
+function habitModal(){const h=state.habits[today()]||{};openModal('كيف كان جسمك اليوم؟',`<form id="habitForm"><p class="subtle">سجّلي اللي يناسبك واتركي الباقي فاضي.</p><div class="form-grid">${habitNumberFields(h)}<label class="field">طاقة اليوم<select name="energy">${[['','بدون تقييم'],['1','منخفضة جدًا'],['2','منخفضة'],['3','عادية'],['4','جيدة'],['5','عالية']].map(([v,l])=>`<option value="${v}" ${String(h.energy||'')===v?'selected':''}>${l}</option>`).join('')}</select></label></div><label class="field" style="margin-top:12px">ملاحظة لطيفة<textarea name="note">${esc(h.note||'')}</textarea></label><button class="btn primary block" style="margin-top:12px" type="submit">حفظ يومي ✳</button></form>`)}
 function workoutHistory(){const rows=Object.entries(state.workouts).filter(([key,w])=>w&&w.finished).sort((a,b)=>b[0].localeCompare(a[0])).slice(0,12);if(!rows.length)return '<div class="empty">بعد أول جلسة مكتملة بيظهر تاريخ تمرينك وتقدم العدّات والأوزان هنا.</div>';return '<div class="table-wrap"><table class="data-table"><thead><tr><th>اليوم</th><th>الجلسة</th><th>المجموعات</th><th>العدّات والأوزان</th></tr></thead><tbody>'+rows.map(([key,w])=>{const count=Object.values(w.sets||{}).reduce((acc,sets)=>acc+(Array.isArray(sets)?sets.filter(Boolean).length:0),0);const details=Object.entries(w.metrics||{}).filter(([,m])=>m&&((m.reps??'')!==''||(m.kg??'')!=='')).map(([id,m])=>esc(id)+': '+(m.reps===undefined?'—':fmt(m.reps))+' عدة / '+(m.kg===undefined?'—':fmt(m.kg,1))+' كجم').join('، ');return '<tr><td>'+esc((w.date||key.slice(0,10)))+'</td><td>'+esc(w.session||key.slice(-1))+'</td><td>'+count+'</td><td>'+(details||'لم تُدخل التفاصيل')+'</td></tr>'}).join('')+'</tbody></table></div>'}
 function exportJSON(){const doc={app:'WEJDAN FIT',exportedAt:new Date().toISOString(),data:state};const blob=new Blob([JSON.stringify(doc,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`WEJDAN_FIT_backup_${today()}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);toast('تم تجهيز النسخة الاحتياطية')}
 function importJSON(file){const reader=new FileReader();reader.onload=()=>{try{const obj=JSON.parse(reader.result);const dat=obj.data||obj;if(!dat||typeof dat!=='object'||!dat.settings||typeof dat.settings!=='object'||!Array.isArray(dat.weights)||!Array.isArray(dat.meals)||!dat.workouts||typeof dat.workouts!=='object'||Array.isArray(dat.workouts))throw Error('format');if(dat.weights.some(x=>!x||!validDate(x.date)||!validNumber(x.kg,25,350))||dat.meals.some(x=>!x||!validDate(x.date)||(x.cal!=null&&!validNumber(x.cal,0,4000))))throw Error('invalid-rows');if(!confirm('استيراد النسخة سيستبدل بياناتك الحالية في هذا المتصفح. متأكدة؟'))return;const previous=state;state=migrate(dat);if(!save()){state=previous;throw Error('save-failed')}render();toast('استعدنا بياناتك من النسخة الاحتياطية ✓')}catch(e){toast(e.message==='save-failed'?'تعذّر حفظ النسخة؛ بقيت بياناتك السابقة كما هي':'ملف النسخة الاحتياطية غير صالح؛ لم نغيّر سجلاتك')}};reader.readAsText(file)}
@@ -297,9 +333,24 @@ function handleSubmit(e){
   if(!save()){state.weights=previous;return}confetti();render(true);toast('سجّلنا القياس، وشكرًا لاهتمامك بنفسك');return;
  }
  if(form.id==='habitForm'){
-  if(['walk','sleep','water'].some(k=>d[k]!==''&&!validNumber(d[k],0,k==='walk'?600:k==='sleep'?24:40))){toast('تأكدي من دقائق المشي والنوم والماء');return}
-  const previous=state.habits[today()],current=previous||{};state.habits[today()]={...current,walk:n(d.walk),sleep:n(d.sleep),water:n(d.water),energy:d.energy||'',note:String(d.note||'').slice(0,600)};
-  if(!save()){if(previous)state.habits[today()]=previous;else delete state.habits[today()];return}closeModal();render(true);toast('شكراً إنك اعتنيتِ بيومك ♡');return;
+  if (habitMeasures.some(({ key, max }) => d[key] != null && d[key] !== '' && !validNumber(d[key], 0, max))) {
+    toast('تأكدي من دقائق المشي والنوم والماء');
+    return;
+  }
+  const date = today();
+  const previous = state.habits[date];
+  const measures = Object.fromEntries(habitMeasures.map(({ key }) =>
+    [key, d[key] == null || d[key] === '' ? null : Number(d[key])]));
+  state.habits[date] = { ...previous, ...measures, energy: d.energy || '', note: String(d.note || '').slice(0, 600) };
+  if (!save()) {
+    if (previous) state.habits[date] = previous;
+    else delete state.habits[date];
+    return;
+  }
+  closeModal();
+  render(true);
+  toast('شكراً إنك اعتنيتِ بيومك ♡');
+  return;
  }
  if(form.id==='settingsForm'){
   const ranges = { startWeight: [25,350], targetWeight: [25,350], height: [100,230], age: [18,100] };
