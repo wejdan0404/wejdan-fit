@@ -105,6 +105,7 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
     const calories = plan.mode === 'calories';
     const tally = ingredientCounts();
     const selectedCues = plan.cues[today()] || [];
+    const matchingMeals = choices();
     const noIdeas = filters.readyOnly
       ? (filters.pantry.length ? 'ما لقينا وجبة بكل المكونات المتوفرة ضمن بحثك والوقت المحدد. تقدرين توسّعين البحث أو تعرضين الوجبات اللي ينقصها شيء.' : 'اكتبي المكونات المتوفرة أول عشان نعرض لك الوجبات اللي تقدرين تسوينها.')
       : 'ما لقينا وجبة ضمن الوقت والبحث. جرّبي وقتًا أطول أو اسمًا آخر.';
@@ -147,13 +148,15 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
             <label class="fit-check"><input type="checkbox" name="readyOnly"${filters.readyOnly ? ' checked' : ''}> اعرضي الوجبات اللي كل مكوناتها متوفرة</label>
             <button type="submit" class="btn secondary small">عرض الخيارات</button>
           </form>
-          <ul class="status-list">${choices().map(meal => `<li class="meal-list-item">
+          <p id="mealIdeaResults" class="subtle feature-section" tabindex="-1">${matchingMeals.length
+            ? 'عدد الوجبات المطابقة ' + fmt(matchingMeals.length) : noIdeas}</p>
+          ${matchingMeals.length ? `<ul class="status-list">${matchingMeals.map(meal => `<li class="meal-list-item">
             <div class="recipe-meta"><h3>${meal.name}</h3><span class="tag outline">${fmt(meal.minutes)} دقيقة تقريبًا</span></div>
             <p class="subtle">${esc(meal.ingredients.join('، '))}</p>
             ${filters.pantry.length ? `<p class="subtle">${meal.missing.length ? 'قد تحتاجين: ' + esc(meal.missing.join('، ')) : 'كل المكونات موجودة حسب قائمتك'}</p>` : ''}
             <details><summary>فكرة للتجهيز</summary><p>${meal.prep}</p></details>
             <div class="actions-row"><button class="btn secondary small" data-action="food-idea" data-id="${meal.id}">سجّليها</button>${planButton(meal.id)}</div>
-          </li>`).join('') || `<li class="subtle feature-section">${noIdeas}</li>`}</ul>
+          </li>`).join('')}</ul>` : ''}
         </section>
         <section class="card" aria-labelledby="shoppingTitle"><h2 id="shoppingTitle">قائمة المشتريات</h2>
           <p class="subtle">${plan.plan.length ? 'من ' + fmt(plan.plan.length) + ' وجبة مختارة. المكونات المشتركة تظهر مرة واحدة.' : 'اختاري وجبة لتجميع مكوناتها أو أضيفي صنفًا بنفسك.'}</p>
@@ -268,7 +271,7 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
         readyOnly: data.readyOnly === 'on'
       };
       render(true);
-      document.getElementById('mealIdeas')?.scrollIntoView({ block: 'nearest' });
+      document.getElementById('mealIdeaResults')?.focus();
     }
     if (id === 'foodGroceryForm') {
       const item = plainText(data.item, 80);
