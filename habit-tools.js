@@ -110,11 +110,11 @@ function createHabitsTools({ getState, today, dayOffset, prettyDate, validDate, 
   }
 
   function plansCard() {
-    return `<section class="card feature-section"><div class="card-header"><h2>إذا صار كذا، بسوي كذا</h2>${button('plan', 'ضيفي خطة')}</div>
+    return `<section class="card feature-section"><div class="card-header"><h2>خطتي البديلة</h2>${button('plan', 'ضيفي خطة')}</div>
       ${get().plans.length ? `<ul class="status-list">${get().plans.map(plan => `<li class="entry">
         <div class="entry-main"><strong>${esc(plan.trigger)}</strong><span>${actionsList[plan.action]}</span></div>
         <div class="actions-row">${button('run-plan', 'نفّذيها الآن', `data-id="${plan.id}"`)}${button('plan', 'تعديل', `data-id="${plan.id}"`)}</div>
-      </li>`).join('')}</ul>` : '<p class="subtle">حددي مسبقًا وش تسوين إذا انشغلتِ أو تغيّر وقتك.</p>'}</section>`;
+      </li>`).join('')}</ul>` : '<p class="subtle">حضّري خيارًا لليوم اللي يتغيّر فيه وقتك. مثال: إذا ما قدرت أكمّل الحصة، بسوي خمس دقائق.</p>'}</section>`;
   }
 
   function monthCard() {
