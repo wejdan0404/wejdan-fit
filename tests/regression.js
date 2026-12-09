@@ -43,7 +43,7 @@ function makeEnv() {
   ['routines.js', 'meals.js', 'meal-tools.js', 'habit-tools.js'].forEach(file => vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context));
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8').replace(
     /init\(\);\s*\}\)\(\);\s*$/,
-    'globalThis.test={getState:()=>state,handleClick,handleSubmit,today,importJSON,workoutHistory,nutrientCoverage,routines,food,mealTools,habitTools};init();})();'
+    'globalThis.test={getState:()=>state,handleClick,handleSubmit,today,importJSON,workoutHistory,nutrientCoverage,routines,food,mealTools,habitTools,weeklySnapshot};init();})();'
   );
   vm.runInContext(app, context);
   return { ...context.test, el, ingredientRows };
@@ -97,6 +97,40 @@ assert.equal(state().meals.length, 0);
 submit(env, 'mealForm', { name: 'بيض وخبز', date: env.today(), slot: 'غداء', cal: '', favorite: 'on', ingredients: 'بيض، خبز' });
 assert.equal(state().meals[0].cal, null);
 assert.equal(env.nutrientCoverage().cal, false);
+// Render a separate view so nutrition fixtures do not affect the saved-meal tests.
+const calorieEnv = makeEnv();
+const calorieState = calorieEnv.getState();
+calorieState.foodPlan.mode = 'calories';
+const calorieRow = () => calorieEnv.food.view().match(/السعرات المسجّلة<\/span><strong>([^<]+)<\/strong>/)[1];
+const formatCount = value => value.toLocaleString('ar-SA');
+assert.equal(calorieRow(), 'غير مسجّلة', 'a meal logged without calories is not a measured zero');
+
+const recordedMeal = { ...calorieState.meals[0], id: 'synthetic-recorded', cal: 0 };
+calorieState.meals.push(recordedMeal);
+assert.equal(calorieRow(), formatCount(0) + ' سعرة · سجل جزئي');
+assert.ok(calorieEnv.food.view().includes('وجبات بسعرات مسجّلة · ' + formatCount(1) + ' من ' + formatCount(2)));
+
+recordedMeal.cal = 240;
+assert.equal(calorieRow(), formatCount(240) + ' سعرة · سجل جزئي');
+calorieState.meals.shift();
+assert.match(calorieRow(), new RegExp('^' + formatCount(240) + ' / .+ سعرة$'));
+calorieState.meals = [];
+assert.equal(calorieRow(), 'غير مسجّلة');
+const legacyMeal = { ...recordedMeal, cal: ' ', protein: '', carbs: false, fat: 0 };
+calorieState.meals = [legacyMeal];
+assert.equal(calorieRow(), 'غير مسجّلة', 'a blank legacy value is not a measured zero');
+assert.equal(calorieEnv.nutrientCoverage().protein, false);
+assert.equal(calorieEnv.nutrientCoverage().carbs, false);
+assert.equal(calorieEnv.nutrientCoverage().fat, true);
+legacyMeal.cal = '0';
+legacyMeal.protein = '12.5';
+legacyMeal.carbs = 601;
+assert.match(calorieRow(), new RegExp('^' + formatCount(0) + ' / .+ سعرة$'));
+assert.equal(calorieEnv.nutrientCoverage().protein, true);
+assert.equal(calorieEnv.nutrientCoverage().carbs, false);
+calorieState.foodPlan.mode = 'habits';
+assert.doesNotMatch(calorieEnv.food.view(), /السعرات المسجّلة<\/span>/);
+
 const saved = state().foodPlan.favorites[0];
 click(env, 'food-repeat', { id: saved.id });
 assert.equal(state().meals.length, 2);
@@ -129,7 +163,41 @@ assert.equal(state().meals[0].cal, 300);
 assert.match(env.workoutHistory(), /A01/);
 assert.equal(state().foodPlan.mode, 'habits');
 assert.equal(state().program.week, 1);
-console.log('PASS: weekly split, short start, movement approval, symptom hold, rescheduling, calendar, flexible meals, grocery, review, local persistence, and legacy backups');
+// A partial habit entry must not add an unrecorded zero to the week.
+click(env, 'open-habit');
+assert.match(env.el('modalRoot').innerHTML, /name="sleep"[^>]*value=""/);
+assert.doesNotMatch(env.food.review(), /دقيقة مشي|متوسط النوم/);
+submit(env, 'habitForm', { walk: '0', sleep: '', water: '' });
+assert.match(env.food.review(), /٠ دقيقة مشي/);
+submit(env, 'habitForm', { walk: '15', sleep: '', water: '' });
+assert.equal(state().habits[env.today()].walk, 15);
+assert.equal(state().habits[env.today()].sleep, null);
+assert.equal(env.weeklySnapshot().avgSleep, null);
+assert.doesNotMatch(env.food.review(), /متوسط النوم/);
+clock += 86400000;
+submit(env, 'habitForm', { walk: '', sleep: '7.5', water: '0' });
+let reloaded = makeEnv();
+assert.equal(reloaded.getState().habits[env.today()].water, 0);
+assert.equal(reloaded.weeklySnapshot().avgSleep, 7.5);
+assert.match(reloaded.food.review(), /متوسط النوم المسجّل ٧٫٥ ساعة · الليالي المسجّلة ١ من ٧/);
+clock += 86400000;
+submit(env, 'habitForm', { walk: '', sleep: '0', water: '' });
+assert.equal(env.weeklySnapshot().avgSleep, 3.75, 'an explicit zero remains a recorded value');
+assert.match(env.food.review(), /الليالي المسجّلة ٢ من ٧/);
+click(env, 'open-habit');
+assert.match(env.el('modalRoot').innerHTML, /name="sleep"[^>]*value="0"/);
+submit(env, 'habitForm', { walk: '', sleep: '', water: '' });
+assert.equal(env.weeklySnapshot().avgSleep, 7.5, 'clearing a value removes it from the average');
+assert.match(env.food.review(), /الليالي المسجّلة ١ من ٧/);
+const habitBackup = JSON.parse(JSON.stringify(state()));
+habitBackup.habits[env.today()] = { walk: 0, sleep: 0, water: 0, note: 'سجل قديم' };
+env.importJSON({ text: JSON.stringify({ data: habitBackup }) });
+reloaded = makeEnv();
+assert.equal(reloaded.getState().habits[env.today()].sleep, 0, 'older stored zeros survive import');
+assert.equal(reloaded.weeklySnapshot().avgSleep, 3.75);
+
+console.log('PASS: weekly split, short start, movement approval, symptom hold, rescheduling, calendar, flexible meals, grocery, review, optional habits, local persistence, and legacy backups');
+
 
 const personal = makeEnv();
 const personalState = personal.getState;
@@ -165,6 +233,13 @@ assert.equal(partial.draft, true);
 assert.equal(partial.cal, null);
 click(personal, 'mealtool-mark-day', { date: personalDate });
 assert.equal(personal.mealTools.dailyAverage().length, 0, 'drafts cannot enter the average');
+partial.draft = false;
+partial.cal = ' ';
+click(personal, 'mealtool-mark-day', { date: personalDate });
+assert.equal(personal.mealTools.dailyAverage().length, 0, 'blank legacy calories cannot enter the average');
+partial.draft = true;
+partial.cal = 0;
+assert.match(personal.food.view(), /السعرات المسجّلة<\/span><strong>٠ سعرة · سجل جزئي<\/strong>/);
 click(personal, 'edit-meal', { id: partial.id });
 submit(personal, 'mealForm', { entry: partial.id, date: personalDate, slot: 'غداء', name: 'كبسة', cal: '500' });
 assert.equal(personalState().meals.filter(meal => meal.id === partial.id).length, 1);

@@ -63,7 +63,7 @@ function restoreMealTools(raw, validDate) {
 }
 
 function createMealTools({ getState, today, dayOffset, prettyDate, validDate, validNumber, fmt, esc, save, render,
-  toast, openModal, closeModal, mealModal, ingredientModal, targets }) {
+  toast, openModal, closeModal, mealModal, ingredientModal, targets, isRecordedNutrient }) {
   const get = () => getState().mealTools;
   const entries = date => getState().meals.filter(meal => meal.date === date);
   const occasion = () => get().occasions[today()];
@@ -116,7 +116,7 @@ function createMealTools({ getState, today, dayOffset, prettyDate, validDate, va
 
   function completion(date) {
     const list = entries(date);
-    if (!list.length || !list.every(entry => validNumber(entry.cal, 0, 4000) && !entry.draft)) return '';
+    if (!list.length || !list.every(entry => isRecordedNutrient(entry, 'cal') && !entry.draft)) return '';
     return JSON.stringify(list.map(({ id, name, cal }) => [id ?? name, Number(cal)]));
   }
 
