@@ -154,6 +154,12 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
     return days[day].moves.filter(id => get().approvals[id]);
   }
 
+  function hasSessionApproval(activity, selected) {
+    const approvals = get().approvals;
+    if (activity === 'walk') return Boolean(approvals.walk);
+    return selected.length > 0 && selected.every(id => Boolean(approvals[id]));
+  }
+
   function homeCard() {
     const entry = get().sessions[today()];
     const day = entry?.day ?? planDay();
@@ -175,9 +181,8 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
     const walkReady = Boolean(get().approvals.walk && !needsReview());
     const previous = get().sessions[dayOffset(date, -1)];
     const count = variant === 'short' ? 1 : 2;
-    const sessionMoves = session?.activity === 'walk' ? ['walk'] : (session?.selected || []);
     const sessionBlocked = session && !session.done && session.activity !== 'rest' &&
-      (needsReview() || !sessionMoves.length || sessionMoves.some(id => !get().approvals[id]));
+      (needsReview() || !hasSessionApproval(session.activity, session.selected));
     const showNotes = session && session.activity === 'moves' && !sessionBlocked;
     return `${pageHeader('تماريني', 'ستة أيام بتقسيم ثابت ويوم تعافٍ، مع مساحة لتعديل مناسب لطاقتك.')}
     ${previous?.done && previous.activity !== 'rest' && previous.next === null && !previous.nextSymptoms ? `<div class="alert feature-section">
@@ -253,7 +258,7 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
       ${painField('الألم الآن', 'before', null, true)}
       <label class="fit-check"><input type="checkbox" name="symptoms"> عندي أعراض جديدة أو زاد الألم اليوم</label>
       <button class="btn primary" type="submit">سجّلي وابدئي</button></form>`);
-    pendingStart = { date, startActivity };
+    pendingStart = { date, activity, selected, startActivity };
   }
 
   let pendingStart = null;
@@ -325,14 +330,19 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
     const updateEntry = (date, patch, message) => changeProgram({ sessions: { ...sessions, [date]: { ...sessions[date], ...patch, changedAt: Date.now() } } }, message);
     if (id === 'fitStartForm') startSession(data);
     if (id === 'fitBeforeForm' && pendingStart?.date === date && !sessions[date] && !needsReview() && validNumber(data.before, 0, 10)) {
-      const { startActivity } = pendingStart;
+      const { activity, selected, startActivity } = pendingStart;
       pendingStart = null;
       if (data.symptoms === 'on') {
         changeProgram({ sessions: { ...sessions, [date]: { day: planDay(), week: get().week, changedAt: Date.now(), mode: 'recovery', activity: 'rest',
           selected: [], startedAt: Date.now(), done: true, until: null, minutes: 0, effort: null,
           before: Number(data.before), after: null, next: null, symptoms: true, nextSymptoms: false } } },
           'سُجّلت الأعراض. اختاري الراحة وراجعي مختصك.');
-      } else startActivity(Number(data.before));
+      } else if (hasSessionApproval(activity, selected)) {
+        startActivity(Number(data.before));
+      } else {
+        closeModal();
+        toast('تغيّر إذن هذه الحصة. راجعي خيارات الحركة المتاحة.');
+      }
     }
     if (id === 'fitLogForm' && sessions[date] && validNumber(data.minutes, 0, 300) &&
       (data.effort === '' || validNumber(data.effort, 1, 10)) && (data.after === '' || validNumber(data.after, 0, 10))) {
