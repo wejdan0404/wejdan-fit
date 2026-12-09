@@ -262,7 +262,11 @@ private final class HealthReader: ObservableObject {
             guard ticket == revision else { return }
             guard !Task.isCancelled else { clear(); return }
             do {
-                next[metric.id] = try await loadRows(metric, type: type, bounds: bounds, limit: (todayOnly || latestOnly) ? 1 : 15)
+                if latestOnly && metric.id == "SleepAnalysis" {
+                    next[metric.id] = try await sleepSummary(type: type, now: now)
+                } else {
+                    next[metric.id] = try await loadRows(metric, type: type, bounds: bounds, limit: (todayOnly || latestOnly) ? 1 : 15)
+                }
             } catch {
                 errors.insert(metric.id)
             }
@@ -272,6 +276,35 @@ private final class HealthReader: ObservableObject {
         failed = errors
         busy = false
         ran = true
+    }
+
+    private func sleepSummary(type: HKSampleType, now: Date) async throws -> [HealthReading] {
+        let start = now.addingTimeInterval(-24 * 60 * 60)
+        let bounds = HKQuery.predicateForSamples(withStart: start, end: now)
+        return try await withCheckedThrowingContinuation { continuation in
+            let query = HKSampleQuery(sampleType: type, predicate: bounds, limit: 512,
+                sortDescriptors: [.init(key: HKSampleSortIdentifierStartDate, ascending: false)]) { _, samples, error in
+                if let error { continuation.resume(throwing: error); return }
+                guard let samples, samples.count < 512 else {
+                    continuation.resume(throwing: SleepRollup.Incomplete.tooMany)
+                    return
+                }
+                let asleep = samples.compactMap { item -> Range<Date>? in
+                    guard let category = item as? HKCategorySample, item.startDate < item.endDate else { return nil }
+                    switch HKCategoryValueSleepAnalysis(rawValue: category.value) {
+                    case .asleepUnspecified, .asleepCore, .asleepDeep, .asleepREM:
+                        return item.startDate..<item.endDate
+                    default: return nil
+                    }
+                }
+                let summary = SleepRollup.calculate(asleep, window: start..<now)
+                guard let end = summary.latestEnd else { continuation.resume(returning: []); return }
+                let minutes = Int(summary.duration / 60)
+                let label = minutes == 0 ? "أقل من دقيقة" : "\(minutes / 60) س \(minutes % 60) د"
+                continuation.resume(returning: [HealthReading(date: end, value: label)])
+            }
+            store.execute(query)
+        }
     }
 
     private func loadRows(_ metric: HealthMetric, type: HKSampleType, bounds: NSPredicate, limit: Int) async throws -> [HealthReading] {
@@ -412,7 +445,7 @@ struct TodayHealthSummary: View {
             Button("تحديث كل القراءات") { Task { await refresh() } }
                 .disabled(reader.busy || !HKHealthStore.isHealthDataAvailable())
             if reader.busy { ProgressView("جارٍ التحديث") }
-            Text("كل بطاقة تعرض أحدث سجل وتاريخه، مو مجموع اليوم. إجمالي الخطوات يظهر في قسمه.")
+            Text("النوم إجمالي آخر ٢٤ ساعة. باقي البطاقات تعرض أحدث سجل وتاريخه، وإجمالي الخطوات يظهر في قسمه.")
                 .foregroundStyle(.secondary)
             Toggle("إظهار سجل الدورة في الملخص", isOn: $showCycle)
                 .disabled(reader.busy)
@@ -428,10 +461,10 @@ struct TodayHealthSummary: View {
                 } else {
                     ForEach(group.metrics.filter { highlights[index].contains($0.id) }) { metric in
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(metric.name).font(.headline)
+                            Text(metric.id == "SleepAnalysis" ? "إجمالي النوم · آخر ٢٤ ساعة" : metric.name).font(.headline)
                             if let row = reader.readings[metric.id]?.first {
                                 Text(row.value)
-                                Text(row.date.formatted(date: .abbreviated, time: .shortened))
+                                Text((metric.id == "SleepAnalysis" ? "آخر نهاية مسجّلة: " : "") + row.date.formatted(date: .abbreviated, time: .shortened))
                                     .font(.caption).foregroundStyle(.secondary)
                             } else if reader.failed.contains(metric.id) {
                                 Text("تعذّرت القراءة.")
@@ -453,5 +486,32 @@ struct TodayHealthSummary: View {
                 reader.clear()
             }
         }
+    }
+}
+
+enum SleepRollup {
+    enum Incomplete: Error { case tooMany }
+    static func calculate(_ intervals: [Range<Date>], window: Range<Date>) -> (duration: TimeInterval, latestEnd: Date?) {
+        let clipped = intervals.compactMap { span -> Range<Date>? in
+            let start = max(span.lowerBound, window.lowerBound)
+            let end = min(span.upperBound, window.upperBound)
+            return start < end ? start..<end : nil
+        }.sorted { $0.lowerBound < $1.lowerBound }
+        var total: TimeInterval = 0
+        var active: Range<Date>?
+        for span in clipped {
+            if let prior = active {
+                if span.lowerBound <= prior.upperBound {
+                    active = prior.lowerBound..<max(prior.upperBound, span.upperBound)
+                } else {
+                    total += prior.upperBound.timeIntervalSince(prior.lowerBound)
+                    active = span
+                }
+            } else {
+                active = span
+            }
+        }
+        if let active { total += active.upperBound.timeIntervalSince(active.lowerBound) }
+        return (total, active?.upperBound)
     }
 }
