@@ -4,7 +4,51 @@ import HealthKit
 @main
 struct FitStepsApp: App {
     var body: some Scene {
-        WindowGroup { StepsView().environment(\.layoutDirection, .rightToLeft) }
+        WindowGroup { FitRootView().environment(\.layoutDirection, .rightToLeft) }
+    }
+}
+
+private enum FitTab: Hashable { case today, training, food, progress }
+
+private struct FitRootView: View {
+    @State private var selection: FitTab = .today
+    var body: some View {
+        TabView(selection: $selection) {
+            StepsView(openTraining: { selection = .training }).tabItem { Label("اليوم", systemImage: "sun.max") }.tag(FitTab.today)
+            SimpleTab(title: "تماريني", message: "جلساتك وخطتك تظهر هنا.", symbol: "figure.strengthtraining.traditional")
+                .tabItem { Label("تماريني", systemImage: "figure.strengthtraining.traditional") }.tag(FitTab.training)
+            SimpleTab(title: "أكلي", message: "سجّلي وجباتك وماءك هنا.", symbol: "fork.knife")
+                .tabItem { Label("أكلي", systemImage: "fork.knife") }.tag(FitTab.food)
+            ProgressTab().tabItem { Label("تقدّمي", systemImage: "chart.xyaxis.line") }.tag(FitTab.progress)
+        }
+        .tint(.teal)
+    }
+}
+
+private struct SimpleTab: View {
+    let title: String; let message: String; let symbol: String
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 12) {
+                Image(systemName: symbol).font(.largeTitle).foregroundStyle(.teal)
+                Text(title).font(.title2.bold())
+                Text(message).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }.padding(32).frame(maxWidth: .infinity, maxHeight: .infinity)
+                .navigationTitle(title)
+        }
+    }
+}
+
+private struct ProgressTab: View {
+    var body: some View {
+        NavigationStack {
+            List {
+                NavigationLink { HealthDataView() } label: {
+                    Label("الأجهزة وبيانات صحتي", systemImage: "heart.text.square")
+                }
+                Text("تظهر المراجعة الأسبوعية بعد اكتمال سجلات التقدّم.").foregroundStyle(.secondary)
+            }.navigationTitle("تقدّمي")
+        }
     }
 }
 
@@ -87,13 +131,20 @@ final class StepsModel: ObservableObject {
 }
 
 struct StepsView: View {
+    let openTraining: () -> Void
     @StateObject private var model = StepsModel()
 
     var body: some View {
         NavigationStack {
             List {
-                Section("بيانات صحتي") {
-                    NavigationLink("عرض فئات صحتي") { HealthDataView() }
+                Section {
+                    NavigationLink { CycleCalendarView() } label: {
+                        Label("تقويم الدورة", systemImage: "calendar")
+                    }
+                    Button(action: openTraining) {
+                        Label("ابدئي تمرين اليوم", systemImage: "figure.run")
+                    }
+                    .buttonStyle(.borderedProminent)
                 }
                 TodayHealthSummary(refreshSteps: { await model.read(requestAccess: false) })
                 Section("خطوات اليوم") {
@@ -119,6 +170,7 @@ struct StepsView: View {
                     }
                 }
                 Section("الأجهزة والربط") {
+                    NavigationLink("الأجهزة وبيانات صحتي") { HealthDataView() }
                     Button("ربط «صحتي» وقراءة الخطوات") {
                         Task { await model.read(requestAccess: true) }
                     }.disabled(model.state == .loading || model.state == .unavailable)
@@ -147,6 +199,7 @@ struct StepsView: View {
         }
     }
 }
+
 
 import SwiftUI
 import HealthKit
@@ -390,6 +443,148 @@ struct HealthDataView: View {
             }
         }
         .navigationTitle("بيانات صحتي")
+    }
+}
+
+private struct CycleLog: Identifiable {
+    let date: Date
+    let kind: String
+    let detail: String
+    var id: String { "\(date.timeIntervalSince1970)-\(kind)-\(detail)" }
+}
+
+@MainActor
+private final class CycleCalendarModel: ObservableObject {
+    @Published var logs: [CycleLog] = []
+    @Published var isLoading = false
+    @Published var hasLoaded = false
+    @Published var failed = false
+    private let store = HKHealthStore()
+    private var requestID = UUID()
+
+    func load(month: Date, requestAccess: Bool) async {
+        guard !isLoading else { return }
+        guard HKHealthStore.isHealthDataAvailable() else { failed = true; return }
+        guard HKObjectType.categoryType(forIdentifier: .menstrualFlow) != nil else { failed = true; return }
+        let ids: [(HKCategoryTypeIdentifier, String)] = [
+            (.menstrualFlow, "التدفق"), (.intermenstrualBleeding, "تبقيع"),
+            (.abdominalCramps, "تقلصات البطن"), (.bloating, "انتفاخ"),
+            (.breastPain, "ألم الثدي"), (.headache, "صداع"), (.fatigue, "تعب"),
+            (.acne, "حب الشباب"), (.moodChanges, "تغيّر المزاج")
+        ]
+        let types = ids.compactMap { pair -> (HKCategoryType, String)? in
+            guard let t = HKObjectType.categoryType(forIdentifier: pair.0) else { return nil }
+            return (t, pair.1)
+        }
+        let ticket = UUID(); requestID = ticket
+        logs = []; failed = false; isLoading = true; hasLoaded = false
+        do {
+            if requestAccess { try await store.requestAuthorization(toShare: [], read: Set(types.map { $0.0 })) }
+            let calendar = Calendar.current
+            let interval = calendar.dateInterval(of: .month, for: month)!
+            let start = calendar.date(byAdding: .month, value: -5, to: interval.start) ?? interval.start
+            let predicate = HKQuery.predicateForSamples(withStart: start, end: Date())
+            var results: [CycleLog] = []
+            for (type, name) in types {
+                guard ticket == requestID else { return }
+                let samples: [HKSample] = try await withCheckedThrowingContinuation { continuation in
+                    let query = HKSampleQuery(sampleType: type, predicate: predicate, limit: 1000,
+                        sortDescriptors: [.init(key: HKSampleSortIdentifierStartDate, ascending: true)]) { _, items, error in
+                        if let error { continuation.resume(throwing: error) }
+                        else { continuation.resume(returning: items ?? []) }
+                    }
+                    store.execute(query)
+                }
+                results += samples.compactMap { sample in
+                    guard let category = sample as? HKCategorySample else { return nil }
+                    let detail: String
+                    if type.identifier == HKCategoryTypeIdentifier.menstrualFlow.rawValue {
+                        switch HKCategoryValueMenstrualFlow(rawValue: category.value) {
+                        case .light: detail = "خفيف"
+                        case .medium: detail = "متوسط"
+                        case .heavy: detail = "غزير"
+                        case .some(.none): detail = "لا تدفق مسجّل"
+                        default: detail = "تدفق غير محدد"
+                        }
+                    } else { detail = "مسجّل" }
+                    return CycleLog(date: sample.startDate, kind: name, detail: detail)
+                }
+            }
+            guard ticket == requestID else { return }
+            logs = results.sorted { $0.date < $1.date }; hasLoaded = true; isLoading = false
+        } catch {
+            guard ticket == requestID else { return }
+            failed = true; isLoading = false
+        }
+    }
+    func clear() { requestID = UUID(); logs = []; hasLoaded = false; isLoading = false }
+}
+
+private struct CycleCalendarView: View {
+    @StateObject private var model = CycleCalendarModel()
+    @State private var month = Calendar.current.dateInterval(of: .month, for: Date())?.start ?? Date()
+    @State private var selectedDay = Calendar.current.startOfDay(for: Date())
+    @Environment(\.scenePhase) private var scenePhase
+    private var calendar: Calendar { Calendar.current }
+    private var monthDays: [Date?] {
+        guard let interval = calendar.dateInterval(of: .month, for: month),
+              let count = calendar.range(of: .day, in: .month, for: month)?.count else { return [] }
+        let weekday = calendar.component(.weekday, from: interval.start)
+        let offset = (weekday - calendar.firstWeekday + 7) % 7
+        return Array(repeating: nil, count: offset) + (1...count).compactMap {
+            calendar.date(byAdding: .day, value: $0 - 1, to: interval.start)
+        }.map(Optional.some)
+    }
+    private var selectedLogs: [CycleLog] { model.logs.filter { calendar.isDate($0.date, inSameDayAs: selectedDay) } }
+
+    var body: some View {
+        List {
+            Section {
+                HStack {
+                    Button { changeMonth(-1) } label: { Image(systemName: "chevron.right") }.accessibilityLabel("الشهر السابق")
+                    Spacer(); Text(month.formatted(.dateTime.month(.wide).year())).font(.headline); Spacer()
+                    Button { changeMonth(1) } label: { Image(systemName: "chevron.left") }.accessibilityLabel("الشهر التالي")
+                }.buttonStyle(.plain)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 7), spacing: 8) {
+                    ForEach(Array(calendar.veryShortStandaloneWeekdaySymbols.enumerated()), id: \.offset) { _, day in
+                        Text(day).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                    }
+                    ForEach(Array(monthDays.enumerated()), id: \.offset) { _, date in
+                        if let date {
+                            let count = model.logs.filter { calendar.isDate($0.date, inSameDayAs: date) }.count
+                            Button { selectedDay = calendar.startOfDay(for: date) } label: {
+                                VStack(spacing: 2) {
+                                    Text(date.formatted(.dateTime.day())).frame(maxWidth: .infinity, minHeight: 34)
+                                    Circle().fill(count > 0 ? Color.teal : .clear).frame(width: 5, height: 5)
+                                }
+                                .background(calendar.isDate(date, inSameDayAs: selectedDay) ? Color.teal.opacity(0.16) : .clear,
+                                            in: RoundedRectangle(cornerRadius: 8))
+                            }.buttonStyle(.plain).accessibilityLabel("\(date.formatted(date: .complete, time: .omitted))، \(count > 0 ? "سجلات: \(count)" : "لا سجل ظاهر")")
+                        } else { Color.clear.frame(height: 42) }
+                    }
+                }.environment(\.layoutDirection, .rightToLeft)
+                Button("قراءة سجلات الدورة") { Task { await model.load(month: month, requestAccess: true) } }
+                    .disabled(model.isLoading)
+                if model.isLoading { ProgressView("جارٍ قراءة السجلات") }
+                Text("الأيام المنقطة فيها سجل. اليوم بلا نقطة يعني أنه ما ظهر سجل، وقد يكون الإذن غير مفعّل. لا يعرض التقويم توقعات أو تشخيصًا.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("تفاصيل \(selectedDay.formatted(date: .complete, time: .omitted))") {
+                if !model.hasLoaded { Text("اقرئي السجلات لعرض تفاصيل اليوم.").foregroundStyle(.secondary) }
+                else if selectedLogs.isEmpty { Text("ما ظهر سجل لهذا اليوم.").foregroundStyle(.secondary) }
+                else { ForEach(selectedLogs) { log in
+                    LabeledContent(log.kind, value: "\(log.detail) · \(log.date.formatted(date: .omitted, time: .shortened))")
+                } }
+            }
+            if model.failed { Text("تعذّرت القراءة. تحققي من «صحتي» وحاولي مرة ثانية.").foregroundStyle(.secondary) }
+        }
+        .navigationTitle("تقويم الدورة")
+        .onChange(of: scenePhase) { if $0 == .background { model.clear() } }
+        .onDisappear { model.clear() }
+    }
+    private func changeMonth(_ amount: Int) {
+        guard let next = calendar.date(byAdding: .month, value: amount, to: month) else { return }
+        month = next
     }
 }
 
