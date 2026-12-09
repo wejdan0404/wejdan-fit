@@ -262,7 +262,9 @@ private final class HealthReader: ObservableObject {
             guard ticket == revision else { return }
             guard !Task.isCancelled else { clear(); return }
             do {
-                if latestOnly && metric.id == "SleepAnalysis" {
+                if latestOnly, let daily = DailyHealthTotal.metrics[metric.id], let quantity = type as? HKQuantityType {
+                    next[metric.id] = try await dailySummary(quantity, metric: daily, now: now)
+                } else if latestOnly && metric.id == "SleepAnalysis" {
                     next[metric.id] = try await sleepSummary(type: type, now: now)
                 } else {
                     next[metric.id] = try await loadRows(metric, type: type, bounds: bounds, limit: (todayOnly || latestOnly) ? 1 : 15)
@@ -276,6 +278,21 @@ private final class HealthReader: ObservableObject {
         failed = errors
         busy = false
         ran = true
+    }
+
+
+    private func dailySummary(_ type: HKQuantityType, metric: DailyHealthTotal, now: Date) async throws -> [HealthReading] {
+        let day = Calendar.current.startOfDay(for: now)
+        let filter = HKQuery.predicateForSamples(withStart: day, end: now)
+        let descriptor = HKStatisticsCollectionQueryDescriptor(
+            predicate: HKSamplePredicate.quantitySample(type: type, predicate: filter),
+            options: .cumulativeSum, anchorDate: day, intervalComponents: DateComponents(day: 1)
+        )
+        let series = try await descriptor.result(for: store)
+        guard let quantity = series.statistics(for: day)?.sumQuantity() else { return [] }
+        let amount = quantity.doubleValue(for: metric.unit)
+        guard amount.isFinite else { return [] }
+        return [HealthReading(date: now, value: "\(amount.formatted(.number.precision(.fractionLength(0...1)))) \(metric.suffix)")]
     }
 
     private func sleepSummary(type: HKSampleType, now: Date) async throws -> [HealthReading] {
@@ -427,7 +444,7 @@ struct TodayHealthSummary: View {
     @State private var showCycle = false
 
     private let highlights: [[String]] = [
-        ["MenstrualFlow"], ["Workout", "ActiveEnergyBurned"], ["SleepAnalysis"],
+        ["MenstrualFlow"], ["ActiveEnergyBurned", "AppleExerciseTime", "Workout"], ["SleepAnalysis"],
         ["HeartRate", "RestingHeartRate", "RespiratoryRate"], ["BodyMass"],
         ["DietaryWater", "DietaryEnergyConsumed"], ["HeadphoneAudioExposure", "MindfulSession"]
     ]
@@ -445,7 +462,7 @@ struct TodayHealthSummary: View {
             Button("تحديث كل القراءات") { Task { await refresh() } }
                 .disabled(reader.busy || !HKHealthStore.isHealthDataAvailable())
             if reader.busy { ProgressView("جارٍ التحديث") }
-            Text("النوم إجمالي آخر ٢٤ ساعة. باقي البطاقات تعرض أحدث سجل وتاريخه، وإجمالي الخطوات يظهر في قسمه.")
+            Text("النوم إجمالي آخر ٢٤ ساعة. الماء والطاقة ودقائق التمرين تبدأ من منتصف الليل. باقي البطاقات تعرض أحدث سجل وتاريخه.")
                 .foregroundStyle(.secondary)
             Toggle("إظهار سجل الدورة في الملخص", isOn: $showCycle)
                 .disabled(reader.busy)
@@ -453,7 +470,7 @@ struct TodayHealthSummary: View {
                     if value { Task { await refresh() } }
                 }
         }
-        ForEach(HealthGroup.all.indices, id: \.self) { index in
+        ForEach([1, 2, 3, 5, 4, 6, 0], id: \.self) { index in
             let group = HealthGroup.all[index]
             Section(group.id) {
                 if index == 0 && !showCycle {
@@ -461,15 +478,15 @@ struct TodayHealthSummary: View {
                 } else {
                     ForEach(group.metrics.filter { highlights[index].contains($0.id) }) { metric in
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(metric.id == "SleepAnalysis" ? "إجمالي النوم · آخر ٢٤ ساعة" : metric.name).font(.headline)
+                            Text(metric.id == "SleepAnalysis" ? "إجمالي النوم · آخر ٢٤ ساعة" : (DailyHealthTotal.metrics[metric.id]?.title ?? metric.name)).font(.headline)
                             if let row = reader.readings[metric.id]?.first {
                                 Text(row.value)
-                                Text((metric.id == "SleepAnalysis" ? "آخر نهاية مسجّلة: " : "") + row.date.formatted(date: .abbreviated, time: .shortened))
+                                Text((metric.id == "SleepAnalysis" ? "آخر نهاية مسجّلة: " : DailyHealthTotal.metrics[metric.id] != nil ? "تحدّث حتى: " : "") + row.date.formatted(date: .abbreviated, time: .shortened))
                                     .font(.caption).foregroundStyle(.secondary)
                             } else if reader.failed.contains(metric.id) {
                                 Text("تعذّرت القراءة.")
                             } else if reader.ran {
-                                Text("ما ظهر سجل حديث.").foregroundStyle(.secondary)
+                                Text(DailyHealthTotal.metrics[metric.id] == nil ? "ما ظهر سجل حديث." : "لا تظهر بيانات لليوم.").foregroundStyle(.secondary)
                             } else if !reader.busy {
                                 Text("بانتظار التحديث.").foregroundStyle(.secondary)
                             }
@@ -514,4 +531,17 @@ enum SleepRollup {
         if let active { total += active.upperBound.timeIntervalSince(active.lowerBound) }
         return (total, active?.upperBound)
     }
+}
+
+private struct DailyHealthTotal {
+    let title: String
+    let unit: HKUnit
+    let suffix: String
+
+    static let metrics: [String: Self] = [
+        "DietaryWater": .init(title: "ماء اليوم", unit: .literUnit(with: .milli), suffix: "مل"),
+        "DietaryEnergyConsumed": .init(title: "السعرات الغذائية المسجّلة اليوم", unit: .kilocalorie(), suffix: "سعرة"),
+        "ActiveEnergyBurned": .init(title: "السعرات النشطة اليوم", unit: .kilocalorie(), suffix: "سعرة"),
+        "AppleExerciseTime": .init(title: "دقائق التمرين اليوم", unit: .minute(), suffix: "د")
+    ]
 }
