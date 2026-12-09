@@ -1,0 +1,47 @@
+{
+  "id": "./index.html?edition=review-20261209",
+  "name": "WEJDAN FIT — معاينة الميزات",
+  "short_name": "فيت معاينة",
+  "description": "رياضة وتغذية وتحفيز ومتابعة تقدم شخصية",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F2F7FE",
+  "theme_color": "#6172B5",
+  "lang": "ar",
+  "dir": "rtl",
+  "shortcuts": [
+    {
+      "name": "عرض الإحماء المعتمد",
+      "short_name": "الإحماء",
+      "url": "./index.html?quick=warmup",
+      "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "سجّلي وجبة سريعة",
+      "short_name": "وجبة سريعة",
+      "url": "./index.html?quick=meal",
+      "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192" }]
+    }
+  ],
+  "icons": [
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
