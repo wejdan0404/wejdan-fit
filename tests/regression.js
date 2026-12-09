@@ -41,7 +41,7 @@ function makeEnv() {
   ['routines.js', 'meals.js'].forEach(file => vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context));
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8').replace(
     /init\(\);\s*\}\)\(\);\s*$/,
-    'globalThis.test={getState:()=>state,handleClick,handleSubmit,today,importJSON,workoutHistory,nutrientCoverage,routines,food};init();})();'
+    'globalThis.test={getState:()=>state,handleClick,handleSubmit,today,importJSON,workoutHistory,nutrientCoverage,routines,food,weeklySnapshot};init();})();'
   );
   vm.runInContext(app, context);
   return { ...context.test, el };
@@ -127,4 +127,37 @@ assert.equal(state().meals[0].cal, 300);
 assert.match(env.workoutHistory(), /A01/);
 assert.equal(state().foodPlan.mode, 'habits');
 assert.equal(state().program.week, 1);
-console.log('PASS: weekly split, short start, movement approval, symptom hold, rescheduling, calendar, flexible meals, grocery, review, local persistence, and legacy backups');
+// A partial habit entry must not add an unrecorded zero to the week.
+click(env, 'open-habit');
+assert.match(env.el('modalRoot').innerHTML, /name="sleep"[^>]*value=""/);
+assert.doesNotMatch(env.food.review(), /دقيقة مشي|متوسط النوم/);
+submit(env, 'habitForm', { walk: '0', sleep: '', water: '' });
+assert.match(env.food.review(), /٠ دقيقة مشي/);
+submit(env, 'habitForm', { walk: '15', sleep: '', water: '' });
+assert.equal(state().habits[env.today()].walk, 15);
+assert.equal(state().habits[env.today()].sleep, null);
+assert.equal(env.weeklySnapshot().avgSleep, null);
+assert.doesNotMatch(env.food.review(), /متوسط النوم/);
+clock += 86400000;
+submit(env, 'habitForm', { walk: '', sleep: '7.5', water: '0' });
+let reloaded = makeEnv();
+assert.equal(reloaded.getState().habits[env.today()].water, 0);
+assert.equal(reloaded.weeklySnapshot().avgSleep, 7.5);
+assert.match(reloaded.food.review(), /متوسط النوم المسجّل ٧٫٥ ساعة · الليالي المسجّلة ١ من ٧/);
+clock += 86400000;
+submit(env, 'habitForm', { walk: '', sleep: '0', water: '' });
+assert.equal(env.weeklySnapshot().avgSleep, 3.75, 'an explicit zero remains a recorded value');
+assert.match(env.food.review(), /الليالي المسجّلة ٢ من ٧/);
+click(env, 'open-habit');
+assert.match(env.el('modalRoot').innerHTML, /name="sleep"[^>]*value="0"/);
+submit(env, 'habitForm', { walk: '', sleep: '', water: '' });
+assert.equal(env.weeklySnapshot().avgSleep, 7.5, 'clearing a value removes it from the average');
+assert.match(env.food.review(), /الليالي المسجّلة ١ من ٧/);
+const habitBackup = JSON.parse(JSON.stringify(state()));
+habitBackup.habits[env.today()] = { walk: 0, sleep: 0, water: 0, note: 'سجل قديم' };
+env.importJSON({ text: JSON.stringify({ data: habitBackup }) });
+reloaded = makeEnv();
+assert.equal(reloaded.getState().habits[env.today()].sleep, 0, 'older stored zeros survive import');
+assert.equal(reloaded.weeklySnapshot().avgSleep, 3.75);
+
+console.log('PASS: weekly split, short start, movement approval, symptom hold, rescheduling, calendar, flexible meals, grocery, review, optional habits, local persistence, and legacy backups');
