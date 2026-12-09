@@ -58,6 +58,22 @@ class Clock extends Date {
   assert.ok(!followUpForm.includes(`datetime="${reopened.today()}"`));
   submit(reopened, 'fitNextForm', { date: sessionDate, next: '2' });
   assert.equal(makeEnv().getState().program.sessions[sessionDate].next, 2, 'late logs and follow-up survive reload');
+  const olderDate = '2026-11-01';
+  const recentRecovery = Object.fromEntries(Array.from({ length: 14 }, (_, index) =>
+    ['2026-11-' + (index + 15), JSON.parse(restSnapshot)]));
+  const backup = reopened.getState();
+  reopened.importJSON({ text: JSON.stringify({ ...backup, program: {
+    ...backup.program, sessions: { ...recentRecovery,
+      [olderDate]: { ...readSessions()[sessionDate], done: false, minutes: null, next: null }
+    }
+  } }) });
+  const oldLogButton = new RegExp(`data-action="fit-log" data-date="${olderDate}"`);
+  assert.match(reopened.routines.progress(), oldLogButton, 'an unfinished session beyond the latest 14 remains discoverable');
+  click(reopened, 'fit-log', { date: olderDate });
+  assert.match(reopened.el('modalRoot').innerHTML, new RegExp(`name="date" value="${olderDate}"`));
+  submit(reopened, 'fitLogForm', { date: olderDate, minutes: '4', effort: '', after: '2' });
+  assert.equal(makeEnv().getState().program.sessions[olderDate].minutes, 4);
+  assert.doesNotMatch(reopened.routines.progress(), oldLogButton, 'the completed session leaves the unfinished list');
   clock = initialClock;
   data.clear();
   console.log('PASS: late session logging and dated symptom follow-up');

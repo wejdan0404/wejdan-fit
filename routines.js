@@ -432,6 +432,8 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
 
   function progress() {
     const entries = sessionEntries();
+    const recentEntries = entries.slice(0, 14);
+    const olderUnfinished = entries.slice(recentEntries.length).filter(([date]) => date < today() && canLog(date));
     const from = dayOffset(today(), -6);
     const thisWeek = entries.filter(([date]) => date >= from && date <= today());
     const minutes = thisWeek.reduce((sum, [, e]) => sum + (e.minutes || 0), 0);
@@ -444,13 +446,18 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
       ${get().badges ? `<div class="pills feature-section">${starts ? '<span class="tag good">أخذتِ خطوة هذا الأسبوع</span>' : ''}
         ${returned ? '<span class="tag good">رجعتِ بعد انقطاع</span>' : ''}</div>` : ''}
       <details class="feature-section"><summary>سجل الحركة والألم والجهد</summary>
-      ${entries.length ? `<ul class="status-list">${entries.slice(0, 14).map(([date, entry]) => `<li class="entry"><div class="entry-main">
+      ${recentEntries.length ? `<ul class="status-list">${recentEntries.map(([date, entry]) => `<li class="entry"><div class="entry-main">
         <strong>${esc(prettyDate(date))} · ${days[entry.day].title}</strong>
         <span>${modes[entry.mode]} · ${entry.done ? 'مسجّلة' : 'بداية مسجّلة'} ${entry.minutes === null ? '' : '· ' + fmt(entry.minutes) + ' دقيقة'}</span>
         ${entry.activity === 'rest' ? '' : `<span>الجهد ${entry.effort ?? '—'} · الألم قبل ${entry.before ?? '—'} · بعد ${entry.after ?? '—'} · اليوم التالي ${entry.next ?? '—'}</span>`}
         ${worsened(entry) ? '<span>سُجّلت زيادة في الألم أو أعراض جديدة.</span>' : ''}</div>
         ${date < today() && canLog(date) ? `<button class="btn-plain" data-action="fit-log" data-date="${esc(date)}">أكملي تسجيل الحصة</button>` : ''}
         ${entry.done && entry.activity !== 'rest' && date < today() ? `<button class="btn-plain" data-action="fit-next" data-date="${esc(date)}">استجابة اليوم التالي</button>` : ''}</li>`).join('')}</ul>` : '<p class="subtle">تظهر هنا بداياتك وحصصك بعد تسجيلها.</p>'}</details>
+      ${olderUnfinished.length ? `<details class="feature-section"><summary>حصص قديمة ما اكتمل تسجيلها</summary>
+        <ul class="status-list">${olderUnfinished.map(([date, entry]) => `<li class="entry">
+          <strong>${esc(prettyDate(date))} · ${days[entry.day].title}</strong>
+          <button class="btn-plain" data-action="fit-log" data-date="${esc(date)}">أكملي تسجيل الحصة</button>
+        </li>`).join('')}</ul></details>` : ''}
     </section>`;
   }
 
