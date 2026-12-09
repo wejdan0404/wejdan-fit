@@ -1,7 +1,7 @@
 /* WEJDAN FIT offline cache. No personal logs leave browser storage. */
 const CACHE_FAMILY='fit-feature-review-20261209-static-';
 const CACHE=CACHE_FAMILY+'v1';
-const ASSETS=['./','./index.html','./styles.css','./app.js','./routines.js','./meals.js','./meal-tools.js','./habit-tools.js','./manifest.webmanifest','./assets/icon.svg','./assets/wejdan-w-reversed.svg','./assets/icon-192.png','./assets/icon-512.png','./assets/apple-touch-icon.png'];
+const ASSETS=['./','./index.html','./styles.css','./app.js','./routines.js','./meals.js','./meal-tools.js','./habit-tools.js','./activity-provider.js','./manifest.webmanifest','./assets/icon.svg','./assets/wejdan-w-reversed.svg','./assets/icon-192.png','./assets/icon-512.png','./assets/apple-touch-icon.png'];
 const ASSET_PATHS=new Set(ASSETS.map(asset=>new URL(asset,self.location.href).pathname));
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith(CACHE_FAMILY)&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));

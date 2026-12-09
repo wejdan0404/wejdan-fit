@@ -21,6 +21,7 @@ jobs:
           node --check meals.js
           node --check meal-tools.js
           node --check habit-tools.js
+          node --check activity-provider.js
           node --check sw.js
       - name: App regression tests
         run: node tests/regression.js
