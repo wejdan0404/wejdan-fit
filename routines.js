@@ -327,7 +327,14 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
     if (!formIds.includes(id)) return false;
     const date = today();
     const sessions = get().sessions;
-    const updateEntry = (date, patch, message) => changeProgram({ sessions: { ...sessions, [date]: { ...sessions[date], ...patch, changedAt: Date.now() } } }, message);
+    const updateEntry = (date, patch, message) => {
+      const previous = sessions[date];
+      const entry = { ...previous, ...patch };
+      if (['before', 'after', 'next', 'symptoms', 'nextSymptoms'].some(key => entry[key] !== previous[key])) {
+        entry.changedAt = Date.now();
+      }
+      changeProgram({ sessions: { ...sessions, [date]: entry } }, message);
+    };
     if (id === 'fitStartForm') startSession(data);
     if (id === 'fitBeforeForm' && pendingStart?.date === date && !sessions[date] && !needsReview() && validNumber(data.before, 0, 10)) {
       const { activity, selected, startActivity } = pendingStart;
