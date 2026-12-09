@@ -424,7 +424,8 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
     const minutes = thisWeek.reduce((sum, [, e]) => sum + (e.minutes || 0), 0);
     const starts = thisWeek.filter(([, e]) => e.activity !== 'rest').length;
     const rests = thisWeek.filter(([, e]) => e.activity === 'rest').length;
-    const movementDates = entries.filter(([date, entry]) => date <= to && entry.activity !== 'rest').map(([date]) => date);
+    const movementDates = entries.filter(([date, entry]) =>
+      date <= to && entry.activity !== 'rest' && entry.done && entry.minutes > 0).map(([date]) => date);
     const returned = movementDates.some((date, i) => date >= from && movementDates[i + 1] &&
       dayNumber(date) - dayNumber(movementDates[i + 1]) >= 3);
     return `<section class="card feature-section"><h2>حركتك في آخر ٧ أيام</h2>

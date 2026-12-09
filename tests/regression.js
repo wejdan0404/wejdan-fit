@@ -114,6 +114,24 @@ assert.doesNotMatch(badgeEnv.routines.progress(), returnBadge);
 assert.doesNotMatch(badgeEnv.routines.progress(), startBadge);
 assert.equal(Object.keys(badgeProgram.sessions).length, 5, 'hiding badges keeps the log');
 
+badgeProgram.badges = true;
+const stopped = { ...movement, done: true, minutes: 0 };
+const started = { ...movement, done: false, minutes: null };
+badgeProgram.sessions = {
+  '2026-12-04': movement,
+  '2026-12-07': stopped,
+  '2026-12-08': started
+};
+assert.doesNotMatch(badgeEnv.routines.progress(), returnBadge, 'a start without recorded movement does not award the return badge');
+assert.match(badgeEnv.routines.progress(), startBadge, 'the weekly start badge still recognizes the attempt');
+badgeProgram.sessions = {
+  '2026-12-05': movement,
+  '2026-12-07': stopped,
+  '2026-12-08': started,
+  '2026-12-09': movement
+};
+assert.match(badgeEnv.routines.progress(), returnBadge, 'attempts without recorded movement do not break the gap between completed sessions');
+
 submit(env, 'mealForm', { name: 'invalid', date: env.today(), slot: 'غداء', cal: '-50' });
 assert.equal(state().meals.length, 0);
 submit(env, 'mealForm', { name: 'بيض وخبز', date: env.today(), slot: 'غداء', cal: '', favorite: 'on', ingredients: 'بيض، خبز' });
