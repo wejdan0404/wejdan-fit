@@ -1,0 +1,19 @@
+name: FitSteps
+options:
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  FitSteps:
+    type: application
+    platform: iOS
+    sources: [FitSteps/FitStepsApp.swift]
+    dependencies:
+      - sdk: HealthKit.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.wejdan.fit.steps
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: "فيت وجدان"
+        INFOPLIST_KEY_NSHealthShareUsageDescription: "يعرض فيت وجدان إجمالي خطواتك من تطبيق صحتي، على هذا الجهاز فقط."
+        CODE_SIGN_ENTITLEMENTS: FitSteps/FitSteps.entitlements
