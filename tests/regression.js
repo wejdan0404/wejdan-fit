@@ -142,7 +142,7 @@ click(env, 'food-plan', { id: saved.id });
 assert.equal(state().foodPlan.bought.includes('بيض'), false);
 submit(env, 'foodFiltersForm', { query: '', minutes: '5', pantry: 'خيار، لبنة، خبز' });
 assert.equal(env.food.choices()[0].id, 'labneh');
-click(env, 'food-cue', { id: 'hungry' });
+click(env, 'food-cue', { id: 'hungry', date: env.today() });
 submit(env, 'foodReviewForm', { worked: 'وجبة جاهزة', next: 'أجهّز الخيار' });
 assert.equal(makeEnv().getState().foodPlan.reviews[env.today()].next, 'أجهّز الخيار');
 assert.equal(makeEnv().getState().meals.length, 2);
@@ -155,7 +155,7 @@ assert.equal(state().foodPlan.cues[start].join(','), 'stressed', 'existing stres
 assert.match(env.food.view(), /<legend>الجوع والشبع<\/legend>/);
 assert.match(env.food.view(), /<legend>المزاج<\/legend>/);
 assert.match(env.food.view(), /data-id="calm" aria-pressed="false"/);
-const originalCue = { dataset: { id: 'calm' } };
+const originalCue = { dataset: { id: 'calm', date: env.today() } };
 const renderedCue = { focus: () => { env.document.activeElement = renderedCue; } };
 const querySelector = env.document.querySelector;
 env.document.querySelector = selector => selector === 'button[data-action="food-cue"][data-id="calm"]'
@@ -164,7 +164,7 @@ env.document.activeElement = originalCue;
 env.food.actions('food-cue', originalCue);
 assert.equal(env.document.activeElement, renderedCue, 'focus follows the selected cue after rendering');
 env.document.querySelector = querySelector;
-click(env, 'food-cue', { id: 'stressed' });
+click(env, 'food-cue', { id: 'stressed', date: env.today() });
 assert.match(env.food.view(), /data-id="calm" aria-pressed="true"/);
 assert.equal(makeEnv().getState().foodPlan.cues[env.today()].join(','), 'hungry,calm,stressed');
 assert.match(env.food.review(), new RegExp(`متوترة · ${new Intl.NumberFormat('ar-SA').format(2)}`));
@@ -176,8 +176,17 @@ assert.match(reviewWithHabits, /متوسط النوم المسجّل ٧٫٥ سا
 assert.match(reviewWithHabits, /<h3>الجوع والشبع<\/h3>/);
 assert.match(reviewWithHabits, /<h3>المزاج<\/h3>/);
 assert.doesNotMatch(env.food.review(), /مبسوطة/, 'weekly mood summary excludes entries older than seven days');
-click(env, 'food-cue', { id: 'calm' });
+click(env, 'food-cue', { id: 'calm', date: env.today() });
 assert.equal(state().foodPlan.cues[env.today()].join(','), 'hungry,stressed', 'removing a mood keeps hunger selected');
+const cueDate = env.today();
+const beforeDateChange = clock;
+assert.match(env.food.view(), new RegExp(`data-date="${cueDate}" data-id="stressed" aria-pressed="true"`));
+clock += 86400000;
+click(env, 'food-cue', { id: 'stressed', date: cueDate });
+assert.equal(state().foodPlan.cues[env.today()], undefined, 'a stale check-in does not write to the new day');
+assert.equal(state().foodPlan.cues[cueDate].join(','), 'hungry,stressed');
+assert.match(env.el('toast').textContent, /تغيّر التاريخ/);
+clock = beforeDateChange;
 
 const backup = JSON.stringify(state());
 env.importJSON({ text: backup });

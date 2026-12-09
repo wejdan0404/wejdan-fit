@@ -105,10 +105,11 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
   function view() {
     const state = getState();
     const plan = get();
-    const meals = state.meals.filter(meal => meal.date === today());
+    const date = today();
+    const meals = state.meals.filter(meal => meal.date === date);
     const calories = plan.mode === 'calories';
     const tally = ingredientCounts();
-    const selectedCues = plan.cues[today()] || [];
+    const selectedCues = plan.cues[date] || [];
     return `${pageHeader('أكلي', 'سجّلي وجباتك المعتادة واختاري طريقة المتابعة اللي تناسبك.')}
       <section class="card plan-hero">
         <div class="card-header"><div><h2>تسجيل الأكل اليوم</h2><span class="card-sub">${fmt(meals.length)} وجبة أو سناك مسجّل</span></div>
@@ -134,7 +135,7 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
         </section>
         <section class="card"><h2>كيف كان شعورك اليوم؟</h2><p class="subtle">تقدرين تختارين أكثر من شعور أو تتركينها فاضية.</p>
           ${cueGroups.map(({ title, options }) => `<fieldset class="fit-fieldset"><legend>${title}</legend>
-            <div class="pills">${options.map(([id, label]) => `<button type="button" class="pill ${selectedCues.includes(id) ? 'active' : ''}" data-action="food-cue" data-id="${id}" aria-pressed="${selectedCues.includes(id)}">${label}</button>`).join('')}</div>
+            <div class="pills">${options.map(([id, label]) => `<button type="button" class="pill ${selectedCues.includes(id) ? 'active' : ''}" data-action="food-cue" data-date="${date}" data-id="${id}" aria-pressed="${selectedCues.includes(id)}">${label}</button>`).join('')}</div>
           </fieldset>`).join('')}
         </section>
       </div>
@@ -223,10 +224,16 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
     if (name === 'food-track' && nutritionModes.includes(id)) changeFood({ mode: id });
     if (name === 'food-cue' && cues.some(cue => cue[0] === id)) {
       const date = today();
-      const entries = plan.cues[date] || [];
-      const next = entries.includes(id) ? entries.filter(item => item !== id) : [...entries, id];
       const wasFocused = document.activeElement === button;
-      if (changeFood({ cues: { ...plan.cues, [date]: next } }) && wasFocused) {
+      if (button.dataset.date !== date) {
+        render(true);
+        toast('تغيّر التاريخ. اختاري شعورك لليوم.');
+      } else {
+        const entries = plan.cues[date] || [];
+        const next = entries.includes(id) ? entries.filter(item => item !== id) : [...entries, id];
+        if (!changeFood({ cues: { ...plan.cues, [date]: next } })) return;
+      }
+      if (wasFocused) {
         document.querySelector(`button[data-action="food-cue"][data-id="${id}"]`)?.focus({ preventScroll: true });
       }
     }
