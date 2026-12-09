@@ -161,11 +161,14 @@ function activityWeekCard() {
   const max = Math.max(1, ...values);
   const list = rows.map(row => {
     const date = row?.date || '';
-    const label = date ? new Date(`${date}T12:00:00`).toLocaleDateString('ar-SA', { weekday: 'short', day: 'numeric', month: 'numeric' }) : 'تاريخ غير متاح';
+    const dateValue = date ? new Date(`${date}T12:00:00`) : null;
+    const label = dateValue ? dateValue.toLocaleDateString('ar-SA', { weekday: 'short' }) : 'غير متاح';
+    const dayLabel = dateValue ? dateValue.toLocaleDateString('ar-SA', { day: 'numeric', month: 'numeric' }) : '—';
+    const fullDate = dateValue ? dateValue.toLocaleDateString('ar-SA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'تاريخ غير متاح';
     const missing = !row || row.count === null;
     const valueLabel = missing ? 'لا بيانات' : `${fmt(row.count)} خطوة`;
     const height = missing ? 0 : row.count === 0 ? 2 : Math.max(4, Math.round(row.count / max * 100));
-    return `<li class="step-day" aria-label="${esc(label)}: ${esc(valueLabel)}"><div class="step-bar-wrap"><span class="step-bar ${missing ? 'missing' : ''}" style="height:${height}%" aria-hidden="true"></span></div><strong>${missing ? 'لا بيانات' : fmt(row.count)}</strong><time datetime="${esc(date)}">${esc(label)}</time></li>`;
+    return `<li class="step-day" aria-label="${esc(fullDate)}: ${esc(valueLabel)}"><div class="step-bar-wrap"><span class="step-bar ${missing ? 'missing' : ''}" style="height:${height}%" aria-hidden="true"></span></div><strong>${missing ? 'لا بيانات' : fmt(row.count)}</strong><time datetime="${esc(date)}" title="${esc(fullDate)}"><span>${esc(label)}</span><small>${esc(dayLabel)}</small></time></li>`;
   }).join('');
   const textAlternative = rows.map(row => `<li>${esc(row.count === null ? `${row.date}: لا بيانات` : `${row.date}: ${fmt(row.count)} خطوة`)}</li>`).join('');
   return `<section class="card activity-week" id="activity-week"><div class="card-header"><h2>خطوات آخر ٧ أيام</h2><span class="demo-chip">بيانات تجريبية</span></div>
@@ -176,7 +179,7 @@ function weightChart(weights){const baseline=state.settings.startWeight?[{date:s
 function moreView() {
   const s = state.settings;
   const activityState = activityProvider.readOverview(today());
-  const lastActivityRead = activityState.today?.count !== null ? activityState.today : [...activityState.week].reverse().find(row => row.count !== null);
+  const lastActivityRead = activityState.today && activityState.today.count !== null ? activityState.today : [...activityState.week].reverse().find(row => row.count !== null);
   const fields = [['startWeight','الوزن المرجعي (كجم)',25,350],['targetWeight','وزن الهدف (كجم)',25,350],
     ['height','الطول (سم)',100,230],['age','العمر (سنة)',18,100]];
   return `${pageHeader('المزيد', 'تفضيلاتك وحفظ بياناتك.')}

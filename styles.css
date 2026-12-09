@@ -102,7 +102,8 @@
 .steps-chart{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:end;gap:8px;list-style:none;padding:0;margin:14px 0 10px;min-height:190px}
 .step-day{display:grid;grid-template-rows:125px auto auto;gap:6px;min-width:0;text-align:center;font-size:11px}
 .step-day strong{font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.step-day time{color:var(--muted);font-size:10px;white-space:nowrap}
+.step-day time{display:grid;justify-items:center;line-height:1.25;color:var(--muted);font-size:10px;white-space:nowrap}
+.step-day time small{font-size:9px}
 .step-bar-wrap{display:flex;align-items:end;justify-content:center;height:100%;border-block-end:1px solid var(--stroke)}
 .step-bar{display:block;width:min(32px,75%);min-height:3px;border-radius:8px 8px 0 0;background:var(--brand)}
 .step-bar.missing{background:transparent;border:1px dashed var(--stroke);border-block-end:0}
