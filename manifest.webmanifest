@@ -1,7 +1,7 @@
 {
-  "id": "./index.html",
-  "name": "WEJDAN FIT — رحلتك بطريقتك",
-  "short_name": "WEJDAN FIT",
+  "id": "./index.html?edition=review-20261209",
+  "name": "WEJDAN FIT — معاينة الميزات",
+  "short_name": "فيت معاينة",
   "description": "رياضة وتغذية وتحفيز ومتابعة تقدم شخصية",
   "start_url": "./index.html",
   "scope": "./",

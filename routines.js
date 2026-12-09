@@ -136,6 +136,7 @@ function restoreProgram(raw, validDate) {
 
 function createRoutines({ getState, today, dayOffset, prettyDate, validDate, validNumber, fmt, esc, pageHeader, save, render, navigate, toast, openModal, closeModal }) {
   const get = () => getState().program;
+  const planAnchor = () => get().anchor || { date: getState().settings.startDate, index: 0 };
   let mode = 'full';
   let lastReminder = '';
   let voiceDraft = '';
@@ -144,8 +145,7 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
   let readingVoice = false;
 
   function planDay(date = today()) {
-    const state = getState();
-    const anchor = get().anchor || { date: state.settings.startDate, index: 0 };
+    const anchor = planAnchor();
     return date < anchor.date ? 0 : cycle(anchor.index + dayNumber(date) - dayNumber(anchor.date));
   }
 
@@ -178,9 +178,13 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
   }
 
   function canAdvance() {
-    const latest = sessionEntries().find(([, entry]) => entry.activity === 'moves');
-    return latest && latest[1].week === get().week && latest[1].done && latest[1].minutes > 0 && latest[1].before !== null &&
-      latest[1].after !== null && latest[1].next !== null && !worsened(latest[1]) && !needsReview();
+    const date = today();
+    const latest = sessionEntries().find(([sessionDate, entry]) =>
+      sessionDate <= date && entry.activity === 'moves' && (!entry.done || entry.minutes !== 0));
+    if (!latest || latest[0] === date) return false;
+    const [, entry] = latest;
+    return entry.week === get().week && entry.done && entry.minutes > 0 &&
+      entry.before !== null && entry.after !== null && entry.next !== null && !worsened(entry) && !needsReview();
   }
 
   function approvedFor(day, variant) {
@@ -321,6 +325,12 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
       }).join('')}</ul>` : '<p class="subtle">ضيفي ملاحظة عن التحكم أو الثقة في الحركة وقت تسجيل الحصة.</p>'}</details>`;
   }
 
+  function hasSessionApproval(activity, selected) {
+    const approvals = get().approvals;
+    if (activity === 'walk') return Boolean(approvals.walk);
+    return selected.length > 0 && selected.every(id => Boolean(approvals[id]));
+  }
+
   function homeCard() {
     const entry = get().sessions[today()];
     const day = entry?.day ?? planDay();
@@ -340,13 +350,18 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
     const variant = session?.mode || (index === 6 ? 'recovery' : mode);
     const unlocked = approvedFor(index, variant);
     const walkReady = Boolean(get().approvals.walk && !needsReview());
-    const previous = get().sessions[dayOffset(date, -1)];
+    const yesterday = dayOffset(date, -1);
+    const previous = get().sessions[yesterday];
     const count = variant === 'short' ? 1 : 2;
-    const showNotes = session && !session.done && session.activity === 'moves';
+    const sessionBlocked = session && !session.done && session.activity !== 'rest' &&
+      (needsReview() || !hasSessionApproval(session.activity, session.selected));
+    const showNotes = session && !session.done && session.activity === 'moves' && !sessionBlocked;
     const pending = !session && sessionEntries().find(([date, item]) => date < today() && !item.done && item.activity !== 'rest');
     return `${pageHeader('تماريني', 'ستة أيام بتقسيم ثابت ويوم تعافٍ، مع مساحة لتعديل مناسب لطاقتك.')}
+    ${canLog(yesterday) ? `<div class="alert feature-section">
+      <div>بداية حصة أمس محفوظة. تقدرين تسجّلين اللي سويتيه.</div><button class="btn secondary small" data-action="fit-log" data-date="${yesterday}">أكملي تسجيل حصة أمس</button></div>` : ''}
     ${previous?.done && previous.activity !== 'rest' && previous.next === null && !previous.nextSymptoms ? `<div class="alert feature-section">
-      <div>كيف كان جسمك اليوم بعد حصة أمس؟</div><button class="btn secondary small" data-action="fit-next" data-date="${dayOffset(date, -1)}">سجّلي استجابة اليوم التالي</button></div>` : ''}
+      <div>كيف كان جسمك اليوم بعد حصة أمس؟</div><button class="btn secondary small" data-action="fit-next" data-date="${yesterday}">سجّلي استجابة اليوم التالي</button></div>` : ''}
     ${needsReview() ? '<div class="alert warn feature-section"><div>سجّلتِ زيادة في الألم أو أعراضًا جديدة. اختاري الراحة وراجعي مختصك قبل استئناف الحركة.</div><button class="btn secondary small" data-action="fit-review-hold">سجّلي نتيجة المراجعة</button></div>' : ''}
     ${pending ? `<div class="alert feature-section"><div>فيه حصة سابقة بدأتيها بدون تسجيل نهائي.</div>
       <button class="btn secondary small" data-action="fit-log" data-date="${pending[0]}">كمّلي تسجيلها</button></div>` : ''}
@@ -355,12 +370,13 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
       ${index < 6 && !session ? `<div class="pills variant-options">${Object.entries(modes).map(([key, label]) =>
         `<button class="pill ${variant === key ? 'active' : ''}" data-action="fit-mode" data-id="${key}" aria-pressed="${variant === key}">${label}</button>`).join('')}</div>` : ''}
       <p>${day.limit}</p>
+      ${sessionBlocked ? '<p class="alert warn">الحصة موقوفة بسبب الإذن الحالي أو مراجعة الأعراض. تقدرين تسجّلين اللي سويتيه.</p>' : ''}
       ${session ? `<p class="subtle">${modes[variant]} · ${session.done ? 'سُجّلت' : 'بدأتِ الحصة'}${session.minutes === null ? '' : ' · ' + fmt(session.minutes) + ' دقيقة'}</p>
-        ${!session.done && session.until ? '<output class="timer-num num" id="starterClock" aria-label="الوقت المتبقي"></output>' : ''}
+        ${!session.done && session.until && !sessionBlocked ? '<output class="timer-num num" id="starterClock" aria-label="الوقت المتبقي"></output>' : ''}
         ${showNotes ? activeMoves(session) : ''}
-        <div class="actions-row">${!session.done ? `<button class="btn secondary" data-action="${session.pausedAt ? 'fit-resume' : 'fit-pause'}">
+        <div class="actions-row">${!session.done && !sessionBlocked ? `<button class="btn secondary" data-action="${session.pausedAt ? 'fit-resume' : 'fit-pause'}">
           ${session.pausedAt ? 'كمّلي من مكانك' : 'وقّفي مؤقتًا'}</button>` : ''}
-        ${session.activity !== 'rest' ? `<button class="btn primary" data-action="fit-log">${session.done ? 'تعديل التسجيل' : 'إنهاء وتسجيل الحصة'}</button>` : ''}</div>` :
+        ${session.activity !== 'rest' ? `<button class="btn primary" data-action="fit-log" data-date="${date}">${session.done ? 'تعديل التسجيل' : 'إنهاء وتسجيل الحصة'}</button>` : ''}</div>` :
         `<p class="subtle">${variant === 'full' ? 'استهدفي مدة جدولك ضمن ما وافق عليه المختص. الأيام ٥ و٦ أخف.' : variant === 'short' ? 'خمس دقائق كبداية اختيارية. تقدرين توقفين قبلها وتسجّلين اللي سويتيه.' : 'تقدرين تختارين الراحة أو مشيًا خفيفًا إذا كان مسموحًا لك.'}</p>
         ${prepDetails(index, variant)}
         <form id="fitStartForm">
@@ -383,7 +399,7 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
         ${get().week < stages.length ? '<button class="btn secondary small" data-action="fit-week" data-id="1">راجعي الأسبوع التالي</button>' : ''}
         <button class="btn outline small" data-action="fit-repeat-stage">كرري هذا الأسبوع</button></div>
         ${get().stageDecision?.week === get().week && get().stageDecision.choice === 'repeat' ? '<p class="subtle">اخترتِ تكرار هذا الأسبوع.</p>' : ''}
-        ${get().week < stages.length && !canAdvance() ? '<p class="subtle">لتسجيل الانتقال، يلزم تسجيل آخر حصة حركة مقرّة واستجابة الألم قبلها وبعدها واليوم التالي، مع استقرار الأعراض.</p>' : ''}
+        ${get().week < stages.length && !canAdvance() ? '<p class="subtle">لتسجيل الانتقال، يلزم تسجيل مدة الحركة الفعلية في آخر حصة مقرّة واستجابة الألم قبلها وبعدها واليوم التالي، مع استقرار الأعراض.</p>' : ''}
       </section>
       <section class="card"><h2>أيام الأسبوع</h2><ol class="plan-days">${days.map((item, i) =>
         `<li ${i === index ? 'aria-current="step"' : ''}>${item.title} ${i === index ? '<span class="tag">اليوم</span>' : ''}</li>`).join('')}</ol>
@@ -434,7 +450,7 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
       ${painField('الألم الآن', 'before', null, true)}
       <label class="fit-check"><input type="checkbox" name="symptoms"> عندي أعراض جديدة أو زاد الألم اليوم</label>
       <button class="btn primary" type="submit">سجّلي وابدئي</button></form>`);
-    pendingStart = { date, startActivity };
+    pendingStart = { date, activity, selected, startActivity };
   }
 
   let pendingStart = null;
@@ -442,10 +458,18 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
     return `<label class="field">${label} (٠–١٠)<input type="number" inputmode="numeric" name="${name}" min="0" max="10" step="1" value="${value ?? ''}" ${required ? 'required' : ''}></label>`;
   }
 
-  function logSession(date = today()) {
+  function canLog(date) {
+    if (!validDate(date) || date > today()) return false;
     const entry = get().sessions[date];
-    if (!entry || entry.activity === 'rest') return;
-    openModal('سجّلي حصتك', `<form id="fitLogForm" class="feature-form"><input type="hidden" name="date" value="${date}"><div class="form-grid">
+    return Boolean(entry && entry.activity !== 'rest' && (!entry.done || date === today()));
+  }
+
+  function logSession(date) {
+    if (!canLog(date)) return;
+    const entry = get().sessions[date];
+    openModal('سجّلي حصتك', `<form id="fitLogForm" class="feature-form">
+      <input type="hidden" name="date" value="${esc(date)}">
+      <p class="subtle">${esc(prettyDate(date))}</p><div class="form-grid">
       <label class="field">دقائق الحركة الفعلية<input type="number" name="minutes" min="0" max="300" required value="${entry.minutes ?? ''}" inputmode="numeric"></label>
       <label class="field">الجهد (١–١٠)<input type="number" name="effort" min="1" max="10" value="${entry.effort ?? ''}" inputmode="numeric"></label>
       ${painField('الألم بعد الحصة', 'after', entry.after)}</div>
@@ -457,9 +481,12 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
 
   function followUp(date) {
     const entry = get().sessions[date];
-    if (!entry?.done || entry.activity === 'rest' || today() < dayOffset(date, 1)) return;
+    const followUpDate = dayOffset(date, 1);
+    if (!entry?.done || entry.activity === 'rest' || today() < followUpDate) return;
     openModal('استجابة اليوم التالي', `<form id="fitNextForm">
-      <input type="hidden" name="date" value="${esc(date)}">${painField('الألم في اليوم التالي', 'next', entry.next, true)}
+      <input type="hidden" name="date" value="${esc(date)}">
+      <p class="subtle">الحصة <time datetime="${esc(date)}">${esc(prettyDate(date))}</time> · المتابعة عن يوم <time datetime="${esc(followUpDate)}">${esc(prettyDate(followUpDate))}</time></p>
+      ${painField('الألم في اليوم التالي', 'next', entry.next, true)}
       <label class="fit-check"><input name="symptoms" type="checkbox" ${entry.nextSymptoms ? 'checked' : ''}> ظهرت أعراض جديدة</label>
       <button class="btn primary block" type="submit">حفظ الاستجابة</button></form>`);
   }
@@ -476,16 +503,13 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
     } else if (name === 'fit-log') logSession(validDate(button.dataset.date) ? button.dataset.date : today());
     else if (['fit-pause', 'fit-resume', 'fit-check-movement'].includes(name)) {
       const entry = get().sessions[today()];
-      if (!entry || entry.done) return;
+      if (!entry || entry.done || needsReview() || !hasSessionApproval(entry.activity, entry.selected)) return;
       const next = { ...entry };
       if (name === 'fit-pause' && !entry.pausedAt) next.pausedAt = Date.now();
       else if (name === 'fit-resume' && entry.pausedAt) {
-        if (needsReview() || (entry.activity === 'walk' ? !get().approvals.walk :
-            !entry.selected.every(move => get().approvals[move]))) return toast('يلزم مراجعة الموافقات قبل استئناف الحصة.');
         next.pausedAt = null;
         if (entry.until) next.until = entry.until + (Date.now() - entry.pausedAt);
-      } else if (name === 'fit-check-movement' && !entry.pausedAt && !needsReview() &&
-          entry.selected.every(move => get().approvals[move]) && (entry.cursor || 0) < entry.selected.length) {
+      } else if (name === 'fit-check-movement' && !entry.pausedAt && (entry.cursor || 0) < entry.selected.length) {
         next.cursor = (entry.cursor || 0) + 1;
       } else return;
       changeProgram({ sessions: { ...get().sessions, [today()]: next } });
@@ -587,22 +611,34 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
     if (!formIds.includes(id)) return false;
     const date = today();
     const sessions = get().sessions;
-    const updateEntry = (date, patch, message) => changeProgram({ sessions: { ...sessions, [date]: { ...sessions[date], ...patch, changedAt: Date.now() } } }, message);
+    const updateEntry = (date, patch, message) => {
+      const previous = sessions[date];
+      const entry = { ...previous, ...patch };
+      if (['before', 'after', 'next', 'symptoms', 'nextSymptoms'].some(key => entry[key] !== previous[key])) {
+        entry.changedAt = Date.now();
+      }
+      changeProgram({ sessions: { ...sessions, [date]: entry } }, message);
+    };
     if (id === 'fitStartForm') startSession(data);
     if (id === 'fitBeforeForm' && pendingStart?.date === date && !sessions[date] && !needsReview() && validNumber(data.before, 0, 10)) {
-      const { startActivity } = pendingStart;
+      const { activity, selected, startActivity } = pendingStart;
       pendingStart = null;
       if (data.symptoms === 'on') {
         changeProgram({ sessions: { ...sessions, [date]: { day: planDay(), week: get().week, changedAt: Date.now(), mode: 'recovery', activity: 'rest',
           selected: [], startedAt: Date.now(), done: true, until: null, minutes: 0, effort: null,
           before: Number(data.before), after: null, next: null, symptoms: true, nextSymptoms: false } } },
           'سُجّلت الأعراض. اختاري الراحة وراجعي مختصك.');
-      } else startActivity(Number(data.before));
+      } else if (hasSessionApproval(activity, selected)) {
+        startActivity(Number(data.before));
+      } else {
+        closeModal();
+        toast('تغيّر إذن هذه الحصة. راجعي خيارات الحركة المتاحة.');
+      }
     }
     if (id === 'fitLogForm') {
       const logDate = data.date === undefined ? date : data.date;
       const entry = validDate(logDate) && logDate <= date && sessions[logDate];
-      if (entry && entry.activity !== 'rest' && validNumber(data.minutes, 0, 300) &&
+      if (entry && canLog(logDate) && validNumber(data.minutes, 0, 300) &&
           (data.effort === '' || validNumber(data.effort, 1, 10)) && (data.after === '' || validNumber(data.after, 0, 10))) {
         const performance = Object.fromEntries(entry.selected.flatMap(move => {
           const note = String(data['note-' + move] || '').trim().slice(0, 180);
@@ -661,7 +697,7 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
         <label class="fit-check"><input type="checkbox" name="badges" ${get().badges ? 'checked' : ''}> أظهري شاراتي الشخصية</label>
         <button class="btn primary small" type="submit">حفظ التفضيلات</button>
       </form>
-      ${get().reminder ? '<p class="subtle">يظهر التنبيه داخل التطبيق وهو مفتوح. للتنبيه وهو مغلق، استوردي المواعيد إلى تطبيق تقويم يدعم التنبيهات. إذا عدّلتِ وقتك أو أيامك لاحقًا، احذفي المواعيد القديمة من التقويم قبل استيراد الجديدة.</p><button class="btn outline small" data-action="fit-calendar">تنزيل مواعيد التقويم</button>' : ''}
+      ${get().reminder ? '<p class="subtle">يظهر التذكير وأنتِ على شاشة التطبيق في أول ٣٠ دقيقة من الموعد. للتنبيه وهو مغلق، استوردي المواعيد إلى تطبيق تقويم يدعم التنبيهات. إذا عدّلتِ وقتك أو أيامك لاحقًا، احذفي المواعيد القديمة من التقويم قبل استيراد الجديدة.</p><button class="btn outline small" data-action="fit-calendar">تنزيل مواعيد التقويم</button>' : ''}
     </section>`;
   }
 
@@ -669,7 +705,7 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
     if (!get().reminder) return '';
     const now = new Date();
     const nowStamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
-    const anchor = get().anchor?.date || getState().settings.startDate;
+    const { date: anchor } = planAnchor();
     let date = anchor > today() ? anchor : today();
     if (date === today() && now.toTimeString().slice(0, 5) >= get().reminder) date = dayOffset(date, 1);
     const clock = get().reminder.replace(':', '') + '00';
@@ -709,34 +745,54 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
       timer.textContent = left ? Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') :
         'انتهت الخمس دقائق. سجّلي ما سويتيه.';
     }
-    if (get().reminder && !entry && planDay() !== 6 && lastReminder !== date &&
-      new Date().toTimeString().slice(0, 5) === get().reminder) {
-      lastReminder = date;
-      toast('موعدك مع الحركة. حتى خمس دقائق تكفي للبداية.');
-    }
+    const reminder = get().reminder;
+    if (!reminder || entry || document.visibilityState === 'hidden') return;
+
+    const [hour, minute] = reminder.split(':').map(Number);
+    const now = new Date();
+    const elapsed = (now.getHours() - hour) * 60 + now.getMinutes() - minute;
+    const afterMidnight = elapsed < 0;
+    if (elapsed + (afterMidnight ? 24 * 60 : 0) >= 30) return;
+    const scheduledDate = afterMidnight ? dayOffset(date, -1) : date;
+    if (scheduledDate === lastReminder || scheduledDate < planAnchor().date || planDay(scheduledDate) === 6 ||
+        get().sessions[scheduledDate] || needsReview()) return;
+
+    lastReminder = scheduledDate;
+    toast(afterMidnight ? 'موعد تذكير التمرين كان قبل منتصف الليل. افتحي خطتك وشوفي الخيارات المتاحة.' :
+      'موعد تذكير التمرين. افتحي خطة اليوم وشوفي الخيارات المتاحة.');
   }
 
   function progress() {
     const entries = sessionEntries();
-    const from = dayOffset(today(), -6);
-    const thisWeek = entries.filter(([date]) => date >= from && date <= today());
+    const to = today();
+    const recentEntries = entries.slice(0, 14);
+    const olderUnfinished = entries.slice(recentEntries.length).filter(([date]) => date < to && canLog(date));
+    const from = dayOffset(to, -6);
+    const thisWeek = entries.filter(([date]) => date >= from && date <= to);
     const minutes = thisWeek.reduce((sum, [, e]) => sum + (e.minutes || 0), 0);
     const starts = thisWeek.filter(([, e]) => e.activity !== 'rest').length;
     const rests = thisWeek.filter(([, e]) => e.activity === 'rest').length;
-    const movementDates = entries.filter(([, e]) => e.activity !== 'rest');
-    const returned = movementDates.some(([date], i) => movementDates[i + 1] && dayNumber(date) - dayNumber(movementDates[i + 1][0]) >= 3);
+    const movementDates = entries.filter(([date, entry]) =>
+      date <= to && entry.activity !== 'rest' && entry.done && entry.minutes > 0).map(([date]) => date);
+    const returned = movementDates.some((date, i) => date >= from && movementDates[i + 1] &&
+      dayNumber(date) - dayNumber(movementDates[i + 1]) >= 3);
     return `<section class="card feature-section"><h2>حركتك في آخر ٧ أيام</h2>
       <div class="grid three fit-stats"><div><strong>${fmt(starts)}</strong><span>بدايات حركة</span></div><div><strong>${fmt(minutes)}</strong><span>دقيقة حركة</span></div><div><strong>${fmt(rests)}</strong><span>أيام تعافٍ</span></div></div>
-      ${get().badges ? `<div class="pills feature-section">${starts ? '<span class="tag good">أخذتِ خطوة هذا الأسبوع</span>' : ''}
+      ${get().badges && (starts || returned) ? `<div class="pills feature-section">${starts ? '<span class="tag good">أخذتِ خطوة هذا الأسبوع</span>' : ''}
         ${returned ? '<span class="tag good">رجعتِ بعد انقطاع</span>' : ''}</div>` : ''}
       <details class="feature-section"><summary>سجل الحركة والألم والجهد</summary>
-      ${entries.length ? `<ul class="status-list">${entries.slice(0, 14).map(([date, entry]) => `<li class="entry"><div class="entry-main">
+      ${recentEntries.length ? `<ul class="status-list">${recentEntries.map(([date, entry]) => `<li class="entry"><div class="entry-main">
         <strong>${esc(prettyDate(date))} · ${days[entry.day].title}</strong>
         <span>${modes[entry.mode]} · ${entry.done ? 'مسجّلة' : 'بداية مسجّلة'} ${entry.minutes === null ? '' : '· ' + fmt(entry.minutes) + ' دقيقة'}</span>
         ${entry.activity === 'rest' ? '' : `<span>الجهد ${entry.effort ?? '—'} · الألم قبل ${entry.before ?? '—'} · بعد ${entry.after ?? '—'} · اليوم التالي ${entry.next ?? '—'}</span>`}
         ${worsened(entry) ? '<span>سُجّلت زيادة في الألم أو أعراض جديدة.</span>' : ''}</div>
-        ${entry.done && entry.activity !== 'rest' && date < today() ? `<button class="btn-plain" data-action="fit-next" data-date="${esc(date)}">استجابة اليوم التالي</button>` : ''}
-        ${!entry.done ? `<button class="btn-plain" data-action="fit-log" data-date="${date}">كمّلي تسجيل الحصة</button>` : ''}</li>`).join('')}</ul>` : '<p class="subtle">تظهر هنا بداياتك وحصصك بعد تسجيلها.</p>'}</details>
+        ${date < today() && canLog(date) ? `<button class="btn-plain" data-action="fit-log" data-date="${esc(date)}">أكملي تسجيل الحصة</button>` : ''}
+        ${entry.done && entry.activity !== 'rest' && date < today() ? `<button class="btn-plain" data-action="fit-next" data-date="${esc(date)}">استجابة اليوم التالي</button>` : ''}</li>`).join('')}</ul>` : '<p class="subtle">تظهر هنا بداياتك وحصصك بعد تسجيلها.</p>'}</details>
+      ${olderUnfinished.length ? `<details class="feature-section"><summary>حصص قديمة ما اكتمل تسجيلها</summary>
+        <ul class="status-list">${olderUnfinished.map(([date, entry]) => `<li class="entry">
+          <strong>${esc(prettyDate(date))} · ${days[entry.day].title}</strong>
+          <button class="btn-plain" data-action="fit-log" data-date="${esc(date)}">أكملي تسجيل الحصة</button>
+        </li>`).join('')}</ul></details>` : ''}
       ${progressByMovement()}</section>`;
   }
 

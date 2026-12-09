@@ -7,7 +7,7 @@ const { createRoutines, restoreProgram, programDefaults } = window.FitRoutines;
 const { createMeals, restoreFood, defaults: foodDefaults, isRecordedNutrient } = window.FitMeals;
 const { createMealTools, restoreMealTools, photo: safePhoto } = window.FitMealTools;
 const { createHabitsTools, restoreHabitsTools } = window.FitHabitsTools;
-const KEY='wejdan-fit-app-v1';
+const KEY='fit-feature-review-20261209';
 const BASE={version:1,settings:{startDate:'2026-11-23',startWeight:0,targetWeight:0,height:0,age:0,setupComplete:false,activity:'قليل جدًا',goalHigh:1650,goalMedium:1500,protein:100,carbHigh:200,carbMedium:140,fatHigh:50,fatMedium:60,trainingSets:1,theme:'light'},weights:[],meals:[],habits:{},workouts:{},foodModes:{},feelings:{},program:programDefaults(),foodPlan:foodDefaults()};
 const deep=x=>JSON.parse(JSON.stringify(x));
 function migrate(raw) {
@@ -145,9 +145,8 @@ function moreView() {
         <button class="btn secondary" data-action="install-help">طريقة التثبيت</button></section>
         <section class="card"><h2>بياناتك وخصوصيتك</h2><p>سجلاتك محفوظة على هذا الجهاز. استخدمي النسخة الاحتياطية لنقلها إلى جهاز آخر.</p>
         <div class="actions-row"><button class="btn primary" data-action="export">${I('download')} تصدير JSON</button>
-        <button class="btn outline" data-action="import">${I('upload')} استيراد نسخة</button></div>
-        <input id="importPicker" type="file" accept="application/json,.json" hidden>
-        <div class="soft-rule"></div><button class="btn danger small" data-action="reset-data">حذف سجلاتي المحلية</button></section>
+        <button class="btn outline" data-action="import">${I('upload')} استيراد نسخة تجريبية</button></div>
+        <div class="soft-rule"></div><button class="btn danger small" data-action="reset-data">مسح بيانات المعاينة</button></section>
         <section class="card"><h2>مصادر التصميم السلوكي</h2>
           <ul><li><a href="https://www.jmir.org/2024/1/e54375" target="_blank" rel="noopener noreferrer">تكوين العادات في التطبيقات · JMIR</a></li>
           <li><a href="https://mhealth.jmir.org/2025/1/e63313" target="_blank" rel="noopener noreferrer">أدوات المتابعة والتغذية الراجعة · JMIR</a></li></ul>
@@ -247,16 +246,20 @@ function ingredientPreview() {
 let mealDraftPhoto = '';
 function mealModal(idea = null, calculated = null, options = {}) {
   const item = calculated || idea || {};
+  const editSaved = options.editSaved;
   const original = options.edit ? item : null;
+  const slots = ['فطور', 'غداء', 'عشاء', 'سناك', 'وجبة 1', 'وجبة 2', 'سناك اختياري'];
+  if (editSaved && item.slot && !slots.includes(item.slot)) slots.push(item.slot);
   const countNutrition = !options.quick && (options.details || mealTools.numbersVisible());
   mealDraftPhoto = safePhoto(item.photo);
-  const title = original ? 'كمّلي تسجيل الوجبة' : options.quick ? 'تسجيل وجبة سريع' : 'سجّلي وجبتك';
-  openModal(title, `<form id="mealForm" class="feature-form">
+  const title = editSaved ? 'عدّلي الوجبة المحفوظة' : original ? 'كمّلي تسجيل الوجبة' : options.quick ? 'تسجيل وجبة سريع' : 'سجّلي وجبتك';
+  openModal(title, `<form id="${editSaved ? 'savedMealForm' : 'mealForm'}" class="feature-form">
+    ${editSaved ? `<input type="hidden" name="favoriteId" value="${esc(item.id)}">` : ''}
     <input type="hidden" name="entry" value="${esc(original?.id || '')}">
     <input type="hidden" name="quick" value="${options.quick ? '1' : ''}">
-    <div class="form-grid"><label class="field">التاريخ<input type="date" name="date" required value="${esc(original?.date || today())}"></label>
-    <label class="field">نوع الوجبة<select name="slot">${['فطور', 'غداء', 'عشاء', 'سناك', 'وجبة 1', 'وجبة 2', 'سناك اختياري'].map(slot =>
-      `<option ${item.slot === slot ? 'selected' : ''}>${slot}</option>`).join('')}</select></label></div>
+    <div class="form-grid">${editSaved ? '' : `<label class="field">التاريخ<input type="date" name="date" required value="${esc(original?.date || today())}"></label>`}
+    <label class="field">نوع الوجبة<select name="slot">${slots.map(slot =>
+      `<option ${item.slot === slot ? 'selected' : ''}>${esc(slot)}</option>`).join('')}</select></label></div>
     <label class="field">اسم الوجبة<input name="name" maxlength="100" ${options.quick ? 'placeholder="يكفي اسم أو صورة"' : 'required'} value="${esc(item.name || '')}"></label>
     ${options.quick || original ? `<label class="field">صورة الوجبة (اختياري)<input type="file" id="mealPhoto" accept="image/*"></label>
       <div id="mealPhotoPreview">${mealPhotoPreview()}</div><p id="mealPhotoStatus" class="subtle" role="status"></p>` : ''}
@@ -266,7 +269,7 @@ function mealModal(idea = null, calculated = null, options = {}) {
       ['cal','protein','carbs','fat'].map(key => `<input type="hidden" name="${key}" value="${esc(item[key] ?? '')}">`).join('')}
     ${original?.draft ? '<label class="fit-check"><input type="checkbox" name="finishDraft"> اعتبري تسجيل الوجبة مكتملًا حتى لو بدون أرقام</label>' : ''}
     ${options.quick ? '<p class="subtle">ينحفظ تسجيلًا جزئيًا وتقدرين تكملينه لاحقًا.</p>' :
-      `<label class="fit-check"><input type="checkbox" name="favorite"> احفظيها ضمن وجباتي</label>
+      `${editSaved ? '' : '<label class="fit-check"><input type="checkbox" name="favorite"> احفظيها ضمن وجباتي</label>'}
       <label class="field">مكونات الوجبة (اختياري)<textarea name="ingredients" maxlength="450" placeholder="افصلي بين الأصناف بفاصلة">${esc(Array.isArray(item.ingredients) ? item.ingredients.join('، ') : '')}</textarea></label>`}
     <button class="btn primary block" type="submit">${options.quick ? 'احفظي مؤقتًا' : 'حفظ الوجبة'}</button></form>`);
 }
@@ -333,8 +336,33 @@ function habitNumberFields(habits) {
 }
 function habitModal(){const h=state.habits[today()]||{};openModal('كيف كان جسمك اليوم؟',`<form id="habitForm"><p class="subtle">سجّلي اللي يناسبك واتركي الباقي فاضي.</p><div class="form-grid">${habitNumberFields(h)}<label class="field">طاقة اليوم<select name="energy">${[['','بدون تقييم'],['1','منخفضة جدًا'],['2','منخفضة'],['3','عادية'],['4','جيدة'],['5','عالية']].map(([v,l])=>`<option value="${v}" ${String(h.energy||'')===v?'selected':''}>${l}</option>`).join('')}</select></label></div><label class="field" style="margin-top:12px">ملاحظة لطيفة<textarea name="note">${esc(h.note||'')}</textarea></label><button class="btn primary block" style="margin-top:12px" type="submit">حفظ يومي ✳</button></form>`)}
 function workoutHistory(){const rows=Object.entries(state.workouts).filter(([key,w])=>w&&w.finished).sort((a,b)=>b[0].localeCompare(a[0])).slice(0,12);if(!rows.length)return '<div class="empty">بعد أول جلسة مكتملة بيظهر تاريخ تمرينك وتقدم العدّات والأوزان هنا.</div>';return '<div class="table-wrap"><table class="data-table"><thead><tr><th>اليوم</th><th>الجلسة</th><th>المجموعات</th><th>العدّات والأوزان</th></tr></thead><tbody>'+rows.map(([key,w])=>{const count=Object.values(w.sets||{}).reduce((acc,sets)=>acc+(Array.isArray(sets)?sets.filter(Boolean).length:0),0);const details=Object.entries(w.metrics||{}).filter(([,m])=>m&&((m.reps??'')!==''||(m.kg??'')!=='')).map(([id,m])=>esc(id)+': '+(m.reps===undefined?'—':fmt(m.reps))+' عدة / '+(m.kg===undefined?'—':fmt(m.kg,1))+' كجم').join('، ');return '<tr><td>'+esc((w.date||key.slice(0,10)))+'</td><td>'+esc(w.session||key.slice(-1))+'</td><td>'+count+'</td><td>'+(details||'لم تُدخل التفاصيل')+'</td></tr>'}).join('')+'</tbody></table></div>'}
-function exportJSON(){const doc={app:'WEJDAN FIT',exportedAt:new Date().toISOString(),data:state};const blob=new Blob([JSON.stringify(doc,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`WEJDAN_FIT_backup_${today()}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);toast('تم تجهيز النسخة الاحتياطية')}
-function importJSON(file){const reader=new FileReader();reader.onload=()=>{try{const obj=JSON.parse(reader.result);const dat=obj.data||obj;if(!dat||typeof dat!=='object'||!dat.settings||typeof dat.settings!=='object'||!Array.isArray(dat.weights)||!Array.isArray(dat.meals)||!dat.workouts||typeof dat.workouts!=='object'||Array.isArray(dat.workouts))throw Error('format');if(dat.weights.some(x=>!x||!validDate(x.date)||!validNumber(x.kg,25,350))||dat.meals.some(x=>!x||!validDate(x.date)||(x.cal!=null&&!validNumber(x.cal,0,4000))))throw Error('invalid-rows');if(!confirm('استيراد النسخة سيستبدل بياناتك الحالية في هذا المتصفح. متأكدة؟'))return;const previous=state;state=migrate(dat);if(!save()){state=previous;throw Error('save-failed')}render();toast('استعدنا بياناتك من النسخة الاحتياطية ✓')}catch(e){toast(e.message==='save-failed'?'تعذّر حفظ النسخة؛ بقيت بياناتك السابقة كما هي':'ملف النسخة الاحتياطية غير صالح؛ لم نغيّر سجلاتك')}};reader.readAsText(file)}
+function exportJSON(){const doc={app:'WEJDAN FIT',exportedAt:new Date().toISOString(),data:state};const blob=new Blob([JSON.stringify(doc,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`WEJDAN_FIT_demo_${today()}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);toast('تم تجهيز النسخة الاحتياطية')}
+function demoBackup() {
+  const now = new Date();
+  const ago = days => {
+    const local = new Date(now.getFullYear(), now.getMonth(), now.getDate() - days);
+    return local.getFullYear() + '-' + String(local.getMonth() + 1).padStart(2, '0') + '-' + String(local.getDate()).padStart(2, '0');
+  };
+  const session = { day: 0, week: 1, mode: 'short', activity: 'moves', selected: ['glute'], before: 0 };
+  const example = {
+    settings: { setupComplete: true, startDate: ago(6) },
+    workouts: {},
+    weights: [{ date: ago(2), kg: 68.4 }, { date: ago(6), kg: 69 }],
+    meals: [
+      { id: 'demo-lunch', date: ago(0), name: 'وجبة مثال · أرز وخضار', slot: 'غداء', cal: 350 },
+      { id: 'demo-snack', date: ago(0), name: 'سناك مثال · تسجيل جزئي', slot: 'سناك', cal: null, draft: true }
+    ],
+    habits: { [ago(0)]: { walk: 0, sleep: 7 } },
+    foodPlan: { cues: { [ago(0)]: ['hungry', 'calm'] } },
+    program: { ...programDefaults(), badges: true, sessions: {
+      [ago(1)]: { ...session, startedAt: now.getTime() - 86400000 },
+      [ago(4)]: { ...session, startedAt: now.getTime() - 345600000, done: true, minutes: 5, after: 0, next: 0 },
+      [ago(8)]: { ...session, startedAt: now.getTime() - 691200000, done: true, minutes: 4, after: 0, next: 0 }
+    } }
+  };
+  return new Blob([JSON.stringify(example)], { type: 'application/json' });
+}
+function importJSON(file){const reader=new FileReader();reader.onload=()=>{try{const obj=JSON.parse(reader.result);const dat=obj.data||obj;if(!dat||typeof dat!=='object'||!dat.settings||typeof dat.settings!=='object'||!Array.isArray(dat.weights)||!Array.isArray(dat.meals)||!dat.workouts||typeof dat.workouts!=='object'||Array.isArray(dat.workouts))throw Error('format');if(dat.weights.some(x=>!x||!validDate(x.date)||!validNumber(x.kg,25,350))||dat.meals.some(x=>!x||!validDate(x.date)||(x.cal!=null&&!validNumber(x.cal,0,4000))))throw Error('invalid-rows');if(!confirm('تحميل المثال سيستبدل سجلات المعاينة في هذا المتصفح. متأكدة؟'))return;const previous=state;state=migrate(dat);if(!save()){state=previous;throw Error('save-failed')}render();toast('استعدنا بياناتك من النسخة الاحتياطية ✓')}catch(e){toast(e.message==='save-failed'?'تعذّر حفظ النسخة؛ بقيت بياناتك السابقة كما هي':'ملف النسخة الاحتياطية غير صالح؛ لم نغيّر سجلاتك')}};reader.readAsText(file)}
 // Actions
 function installHelp(){const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);openModal('خلي WEJDAN FIT على شاشة جوالك',`<p class="muted">${ios?'على الآيفون: افتحي رابط التطبيق عبر Safari، اضغطي زر المشاركة، ثم «إضافة إلى الشاشة الرئيسية / Add to Home Screen». فعّلي خيار «فتح كتطبيق ويب» عند ظهوره.':'على أندرويد: افتحي الرابط في Chrome، واختاري «تثبيت التطبيق» من القائمة ⋮ أو من نافذة التثبيت إذا ظهرت.'}</p><div class="alert warn">${I('info')}<div>إنجازاتك تنحفظ محليًا على نفس الجوال والمتصفح. GitHub لا يستقبل سجلاتك، ولا توجد مزامنة بين الأجهزة. صدّري نسخة احتياطية من «المزيد» كل فترة ولا تفتحي التطبيق في وضع خاص.</div></div>${deferredInstallPrompt?'<button class="btn primary block" data-action="install-native">تثبيت التطبيق الآن</button>':''}`)}
 function onboard() {
@@ -452,11 +480,11 @@ function handleClick(e) {
       exportJSON();
       break;
     case 'import':
-      document.getElementById('importPicker')?.click();
+      importJSON(demoBackup());
       break;
     case 'reset-data': {
-      if (!confirm('هذا سيحذف جميع سجلاتك المحلية بعد آخر نسخة احتياطية. متأكدة؟')) return;
-      if (!confirm('تأكيد أخير: حذف سجلات WEJDAN FIT؟')) return;
+      if (!confirm('هذا سيمسح سجلات المعاينة في هذا المتصفح. متأكدة؟')) return;
+      if (!confirm('تأكيد أخير لمسح بيانات المعاينة؟')) return;
       const previous = state;
       state = migrate({});
       if (!save()) state = previous;
@@ -485,7 +513,8 @@ function handleSubmit(e){
   }
   return;
  }
- if(formId==='mealForm'){
+ if(formId==='mealForm'||formId==='savedMealForm'){
+  const editSaved = formId === 'savedMealForm';
   const bounds = { cal: 4000, protein: 300, carbs: 600, fat: 300 };
   const previousMeals = state.meals;
   const original = d.entry ? previousMeals.find(meal => meal.id === d.entry) : null;
@@ -493,12 +522,15 @@ function handleSubmit(e){
   const photo = safePhoto(mealDraftPhoto);
   const quick = d.quick === '1';
   const name = d.name?.trim() || (quick && photo ? 'صورة وجبة' : '');
-  if (!name || !validDate(d.date) ||
+  if (!name || (!editSaved && !validDate(d.date)) ||
       Object.entries(bounds).some(([key, max]) => d[key] != null && d[key] !== '' && !validNumber(d[key], 0, max))) {
     toast('راجعي اسم أو صورة الوجبة، والتاريخ والقيم المدخلة.');
     return;
   }
   const nutrients = Object.fromEntries(Object.keys(bounds).map(key => [key, d[key] == null || d[key] === '' ? null : Number(d[key])]));
+  if (editSaved) return food.updateFavorite(d.favoriteId, {
+    slot: String(d.slot || 'وجبة').slice(0, 40), name: name.slice(0, 100), ...nutrients
+  }, d.ingredients);
   const entry = { ...original, id: original?.id || 'meal_' + Date.now() + '_' + Math.floor(Math.random() * 100000),
     date: d.date, slot: String(d.slot || 'وجبة').slice(0, 40), name: name.slice(0, 100), ...nutrients, photo,
     draft: quick || Boolean(original?.draft && nutrients.cal === null && d.finishDraft !== 'on') };
@@ -559,7 +591,6 @@ function handleSubmit(e){
  }
 }
 function handleChange(e) {
-  if (e.target.id === 'importPicker' && e.target.files?.length) importJSON(e.target.files[0]);
   if (e.target.id === 'mealPhoto') loadMealPhoto(e.target);
 }
 function init(){window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstallPrompt=e});document.getElementById('installHelpBtn')?.addEventListener('click',installHelp);document.getElementById('themeSwitch').addEventListener('click',()=>{state.settings.theme=state.settings.theme==='dark'?'light':'dark';save();render(true)});document.addEventListener('click',handleClick);document.addEventListener('submit',handleSubmit);document.addEventListener('change',handleChange);setInterval(routines.tick, 1000);document.addEventListener('keydown',e=>{const modal=document.querySelector('#modalRoot .modal');if(e.key==='Escape'&&modal&&state.settings.setupComplete){closeModal();return}if(e.key==='Tab'&&modal){const focusables=Array.from(modal.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled])')).filter(x=>x.getClientRects().length);if(!focusables.length)return;const first=focusables[0],last=focusables[focusables.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}});render();save();if(!state.settings.setupComplete)onboard();else habitTools.consumeShortcut();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});}

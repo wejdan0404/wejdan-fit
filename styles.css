@@ -93,3 +93,11 @@
   .habit-month li { padding-inline: 2px; }
   .habit-month li small { font-size: 0.58rem; }
 }
+
+.review-banner {
+  padding: .6rem 1rem;
+  background: #e6edfc;
+  color: #263659;
+  text-align: center;
+  font-size: .875rem;
+}
