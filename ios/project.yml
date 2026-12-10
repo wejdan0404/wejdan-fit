@@ -14,9 +14,10 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.wejdan.fit.healthpreview
         SWIFT_VERSION: "5.0"
         GENERATE_INFOPLIST_FILE: YES
-        CURRENT_PROJECT_VERSION: 5
-        MARKETING_VERSION: "0.2.4"
+        CURRENT_PROJECT_VERSION: 9
+        MARKETING_VERSION: "0.2.8"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_CFBundleDisplayName: "فيت · صحتي"
         INFOPLIST_KEY_NSHealthShareUsageDescription: "يعرض فيت وجدان الفئات التي تختارين قراءتها من صحتي، على هذا الجهاز فقط."
+        INFOPLIST_KEY_NSCameraUsageDescription: "تُستخدم الكاميرا عند اختيار قراءة باركود أو تصوير ملصق غذائي، والتحليل محلي على جهازك."
         CODE_SIGN_ENTITLEMENTS: FitSteps/FitSteps.entitlements
