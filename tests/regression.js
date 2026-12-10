@@ -48,7 +48,12 @@ function makeEnv() {
 }
 
 function submit(env, id, fields) {
-  env.handleSubmit({ target: { id, data: fields }, preventDefault() {} });
+  const form = {
+    id: Object.hasOwn(fields, 'id') ? { value: fields.id } : id,
+    getAttribute: name => name === 'id' ? id : null,
+    data: fields
+  };
+  env.handleSubmit({ target: form, preventDefault() {} });
 }
 function click(env, action, fields = {}) {
   const button = { dataset: { action, ...fields } };
@@ -67,6 +72,7 @@ assert.match(env.el('app').innerHTML, /القصيرة|قصيرة/);
 submit(env, 'fitStartForm', { activity: 'moves', 'move-glute': 'on' });
 assert.equal(state().program.sessions[start], undefined, 'unapproved movement stays closed');
 submit(env, 'fitApprovalForm', { id: 'glute', note: 'توجيه الحركة', confirmed: 'on' });
+assert.equal(state().program.approvals.glute, 'توجيه الحركة', 'the named ID field does not hide the form ID');
 submit(env, 'fitStartForm', { activity: 'moves', 'move-glute': 'on' });
 submit(env, 'fitBeforeForm', { before: '2' });
 assert.equal(state().program.sessions[start].mode, 'short');
@@ -99,7 +105,8 @@ const savedMeal = state().foodPlan.favorites[0];
 const loggedMealCount = state().meals.length;
 env.food.actions('food-edit-saved', { dataset: { id: savedMeal.id } });
 assert.match(env.el('modalRoot').innerHTML, /id="savedMealForm"/);
-submit(env, 'savedMealForm', { id: savedMeal.id, name: 'بيض وخبز معدّل', slot: 'فطور', ingredients: 'بيض، خبز أسمر', cal: '320', protein: '18', carbs: '', fat: '' });
+assert.match(env.el('modalRoot').innerHTML, /type="hidden" name="mealId"/);
+submit(env, 'savedMealForm', { mealId: savedMeal.id, name: 'بيض وخبز معدّل', slot: 'فطور', ingredients: 'بيض، خبز أسمر', cal: '320', protein: '18', carbs: '', fat: '' });
 assert.equal(state().foodPlan.favorites.length, 1, 'editing a saved meal updates the existing template');
 assert.equal(state().foodPlan.favorites[0].id, savedMeal.id, 'saved template keeps its stable ID');
 assert.equal(state().foodPlan.favorites[0].name, 'بيض وخبز معدّل');

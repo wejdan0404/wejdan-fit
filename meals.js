@@ -244,7 +244,7 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
       const favorite = plan.favorites.find(meal => meal.id === id);
       if (!favorite) return;
       openModal('تعديل الوجبة المحفوظة', `<form id="savedMealForm" class="feature-form">
-        <input type="hidden" name="id" value="${esc(favorite.id)}">
+        <input type="hidden" name="mealId" value="${esc(favorite.id)}">
         <label class="field">اسم الوجبة<input name="name" maxlength="100" required value="${esc(favorite.name)}"></label>
         <label class="field">نوع الوجبة<input name="slot" maxlength="40" value="${esc(favorite.slot)}"></label>
         <label class="field">المكونات (اختياري)<textarea name="ingredients" maxlength="450">${esc(favorite.ingredients.join('، '))}</textarea></label>
@@ -289,7 +289,7 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
       changeFood({ reviews: { ...get().reviews, [today()]: review } }, 'انحفظت مراجعتك.');
     }
     if (id === 'savedMealForm') {
-      const mealId = data.id;
+      const mealId = data.mealId;
       const name = plainText(data.name, 100);
       const slot = plainText(data.slot, 40) || 'وجبة';
       if (!mealId || !name || Object.entries(numbers).some(([key, max]) => data[key] != null && data[key] !== '' && !validNumber(data[key], 0, max))) {
