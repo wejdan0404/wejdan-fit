@@ -271,8 +271,8 @@
 		C4A5EF52729ED4CA6FE59D19 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 8;
-				MARKETING_VERSION = 0.2.7;
+				CURRENT_PROJECT_VERSION = 9;
+				MARKETING_VERSION = 0.2.8;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
@@ -280,6 +280,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "فيت وجدان";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "يعرض فيت وجدان الفئات التي تختارين قراءتها من صحتي، على هذا الجهاز فقط.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "تُستخدم الكاميرا عند اختيار قراءة باركود أو تصوير ملصق غذائي، والتحليل محلي على جهازك.";
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				PRODUCT_BUNDLE_IDENTIFIER = com.wejdan.fit.healthpreview;
@@ -295,8 +296,8 @@
 		EE1CCA9C5E000431797EBB99 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 8;
-				MARKETING_VERSION = 0.2.7;
+				CURRENT_PROJECT_VERSION = 9;
+				MARKETING_VERSION = 0.2.8;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
@@ -304,6 +305,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "فيت وجدان";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "يعرض فيت وجدان الفئات التي تختارين قراءتها من صحتي، على هذا الجهاز فقط.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "تُستخدم الكاميرا عند اختيار قراءة باركود أو تصوير ملصق غذائي، والتحليل محلي على جهازك.";
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				PRODUCT_BUNDLE_IDENTIFIER = com.wejdan.fit.healthpreview;
