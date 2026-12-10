@@ -11,12 +11,12 @@ targets:
       - sdk: HealthKit.framework
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.wejdan.fit.steps
+        PRODUCT_BUNDLE_IDENTIFIER: com.wejdan.fit.healthpreview
         SWIFT_VERSION: "5.0"
         GENERATE_INFOPLIST_FILE: YES
-        CURRENT_PROJECT_VERSION: 1
-        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: 7
+        MARKETING_VERSION: "0.3.1"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_CFBundleDisplayName: "فيت وجدان"
-        INFOPLIST_KEY_NSHealthShareUsageDescription: "يعرض فيت وجدان إجمالي خطواتك من تطبيق صحتي، على هذا الجهاز فقط."
+        INFOPLIST_KEY_CFBundleDisplayName: "فيت · صحتي"
+        INFOPLIST_KEY_NSHealthShareUsageDescription: "يعرض فيت وجدان الفئات التي تختارين قراءتها من صحتي، على هذا الجهاز فقط."
         CODE_SIGN_ENTITLEMENTS: FitSteps/FitSteps.entitlements
