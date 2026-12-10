@@ -14,7 +14,7 @@ struct FoodLabelScan: View {
     @State private var busy = false
     @State private var message = ""
     @State private var confirmLookup = false
-    var onUse: (String, Int?) -> Void
+    var onUse: (String, Int?, String?, String?) -> Void
 
     var body: some View {
         NavigationStack {
@@ -27,6 +27,9 @@ struct FoodLabelScan: View {
                         .font(.footnote).foregroundStyle(.secondary)
                     if !lines.isEmpty {
                         Text(lines.joined(separator: "\n")).textSelection(.enabled)
+                        Button("انقلي النص للمراجعة في نموذج التسجيل") {
+                            onUse("", nil, lines.joined(separator: "\n"), BarcodeCatalog.gtin(code)); dismiss()
+                        }
                     }
                 }
                 Section("بحث الباركود") {
@@ -50,7 +53,7 @@ struct FoodLabelScan: View {
                             Text("المصدر ما فيه سعرات لكل ١٠٠ غ. سجّلي الرقم من الملصق.")
                         }
                         Button("استخدمي في نموذج التسجيل") {
-                            onUse(candidate.title, estimate); dismiss()
+                            onUse(candidate.title, estimate, candidate.ingredients, BarcodeCatalog.gtin(code)); dismiss()
                         }
                         Text("النتيجة من قاعدة عامة وقد تختلف عن العبوة. راجعيها قبل حفظ الوجبة.")
                             .font(.footnote).foregroundStyle(.secondary)

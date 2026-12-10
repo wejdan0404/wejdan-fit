@@ -76,6 +76,7 @@ struct WorkoutLandingView: View {
     @State private var showStop = false
     @State private var confirmPhase = false
     @State private var finished = false
+    @AppStorage("fit.workout.warmupRitual") private var ritual = ""
     @State private var today = Date()
 
     var body: some View {
@@ -106,6 +107,7 @@ struct WorkoutLandingView: View {
                         }
                     }
                     Section("الإعداد") {
+                        TextField("شي تحبينه مع البداية (اختياري)", text: $ritual)
                         if store.state.plan?.nextPhase(on: today, after: store.state.approvedWeek ?? 0) != nil {
                             Button("راجعي تحديث حصة اليوم") { confirmPhase = true }
                         }
@@ -196,6 +198,9 @@ struct WorkoutLandingView: View {
                 if run.practice { Label("تجربة واجهة فقط", systemImage: "sparkles").font(.footnote) }
                 Text(step.move.name).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
                 movementInfo(step.move)
+                if step.kind == .warmup && !ritual.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Label(ritual, systemImage: "headphones").font(.footnote).foregroundStyle(.secondary)
+                }
                 if let previous = store.state.history.reversed().lazy.flatMap(\.exercises).first(where: { $0.id == step.move.id }), step.kind == .exercise {
                     Text("آخر مرة: \(previous.sets) جولات · \(previous.dose)").font(.footnote).foregroundStyle(.secondary)
                 }
