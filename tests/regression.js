@@ -96,6 +96,15 @@ submit(env, 'mealForm', { name: 'بيض وخبز', date: env.today(), slot: 'غ�
 assert.equal(state().meals[0].cal, null);
 assert.equal(env.nutrientCoverage().cal, false);
 const saved = state().foodPlan.favorites[0];
+const countBeforeTemplateEdit = state().meals.length;
+click(env, 'food-edit-saved', { id: saved.id });
+assert.match(env.el('modalRoot').innerHTML, /id="savedMealForm"/);
+submit(env, 'savedMealForm', { id: saved.id, name: 'بيض وخبز معدّل', slot: 'فطور', ingredients: 'بيض، خبز أسمر', cal: '320', protein: '18', carbs: '', fat: '' });
+assert.equal(state().foodPlan.favorites.length, 1, 'saved meal template is updated in place');
+assert.equal(state().foodPlan.favorites[0].id, saved.id, 'template ID remains stable');
+assert.equal(state().foodPlan.favorites[0].name, 'بيض وخبز معدّل');
+assert.equal(state().foodPlan.favorites[0].carbs, null, 'empty nutrition stays unrecorded');
+assert.equal(state().meals.length, countBeforeTemplateEdit, 'template edit does not append a log');
 click(env, 'food-repeat', { id: saved.id });
 assert.equal(state().meals.length, 2);
 click(env, 'food-plan', { id: saved.id });
