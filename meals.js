@@ -123,6 +123,7 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
           ${plan.favorites.length ? `<ul class="status-list">${plan.favorites.map(meal => `<li class="meal-list-item"><strong>${esc(meal.name)}</strong>
             ${meal.ingredients.length ? `<p class="subtle">${esc(meal.ingredients.join('، '))}</p>` : ''}
             <div class="actions-row"><button class="btn secondary small" data-action="food-repeat" data-id="${esc(meal.id)}">سجّليها لليوم</button>
+            <button class="btn-plain" data-action="food-edit-saved" data-id="${esc(meal.id)}">تعديل الوجبة المحفوظة</button>
             <button class="btn-plain" data-action="food-edit-repeat" data-id="${esc(meal.id)}">تعديل قبل التسجيل</button>
             ${meal.ingredients.length ? planButton(meal.id) : ''}
             <button class="btn-plain" data-action="food-unfavorite" data-id="${esc(meal.id)}">إزالة الحفظ</button></div></li>`).join('')}</ul>` :
@@ -239,6 +240,18 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
         toast('أُضيفت وجبتك إلى اليوم.');
       }
     }
+    if (name === 'food-edit-saved') {
+      const favorite = plan.favorites.find(meal => meal.id === id);
+      if (!favorite) return;
+      openModal('تعديل الوجبة المحفوظة', `<form id="savedMealForm" class="feature-form">
+        <input type="hidden" name="id" value="${esc(favorite.id)}">
+        <label class="field">اسم الوجبة<input name="name" maxlength="100" required value="${esc(favorite.name)}"></label>
+        <label class="field">نوع الوجبة<input name="slot" maxlength="40" value="${esc(favorite.slot)}"></label>
+        <label class="field">المكونات (اختياري)<textarea name="ingredients" maxlength="450">${esc(favorite.ingredients.join('، '))}</textarea></label>
+        ${Object.entries(numbers).map(([key, max]) => `<label class="field">${{cal:'السعرات',protein:'بروتين (جم)',carbs:'كارب (جم)',fat:'دهون (جم)'}[key]}<input type="number" name="${key}" min="0" max="${max}" step="any" value="${esc(favorite[key] ?? '')}" placeholder="اتركيه فارغًا إذا ما عندك قيمة"></label>`).join('')}
+        <button class="btn primary block" type="submit">حفظ تعديلات الوجبة</button>
+      </form>`);
+    }
     if (name === 'food-unfavorite') {
       const next = plan.plan.filter(item => item !== id);
       changeFood({ favorites: plan.favorites.filter(item => item.id !== id), plan: next, bought: keepBought(next, plan.extras) });
@@ -259,7 +272,7 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
     return get().bought.filter(item => keep.has(item));
   }
 
-  const formIds = ['foodFiltersForm', 'foodGroceryForm', 'foodReviewForm', 'foodTargetForm'];
+  const formIds = ['foodFiltersForm', 'foodGroceryForm', 'foodReviewForm', 'foodTargetForm', 'savedMealForm'];
   function submit(id, data) {
     if (!formIds.includes(id)) return false;
     if (id === 'foodFiltersForm') {
@@ -274,6 +287,21 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
     if (id === 'foodReviewForm' && plainText(data.next, 220)) {
       const review = Object.fromEntries(['worked', 'barrier', 'next'].map(key => [key, plainText(data[key], 220)]));
       changeFood({ reviews: { ...get().reviews, [today()]: review } }, 'انحفظت مراجعتك.');
+    }
+    if (id === 'savedMealForm') {
+      const mealId = data.id;
+      const name = plainText(data.name, 100);
+      const slot = plainText(data.slot, 40) || 'وجبة';
+      if (!mealId || !name || Object.entries(numbers).some(([key, max]) => data[key] != null && data[key] !== '' && !validNumber(data[key], 0, max))) {
+        toast('راجعي اسم الوجبة والقيم المدخلة.');
+        return true;
+      }
+      const favorite = get().favorites.find(item => item.id === mealId);
+      if (!favorite) return true;
+      const updated = { ...favorite, name, slot, ingredients: parseItems(data.ingredients),
+        ...Object.fromEntries(Object.entries(numbers).map(([key]) => [key, data[key] == null || data[key] === '' ? null : Number(data[key])])) };
+      const favorites = get().favorites.map(item => item.id === mealId ? updated : item);
+      changeFood({ favorites }, 'انحفظت تعديلات الوجبة المحفوظة.', true);
     }
     if (id === 'foodTargetForm') {
       const bounds = { goalHigh: [800,4500], goalMedium: [800,4500], protein: [0,300], carbHigh: [0,600],
