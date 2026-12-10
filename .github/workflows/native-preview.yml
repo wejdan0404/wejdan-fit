@@ -1,0 +1,24 @@
+name: Native iOS preview checks
+on:
+  pull_request:
+    branches: [review/ios-health-summary]
+    paths: ['ios/**', '.github/workflows/native-preview.yml']
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test project logic
+        run: |
+          swiftc -o /tmp/fit-milestone ios/FitSteps/FocusTraining.swift ios/FitSteps/BarcodeCatalog.swift ios/tests/FocusMilestoneTests.swift
+          /tmp/fit-milestone
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          cd ios
+          xcodegen generate
+      - name: Build preview for iOS Simulator
+        run: xcodebuild -project ios/FitSteps.xcodeproj -scheme FitSteps -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
