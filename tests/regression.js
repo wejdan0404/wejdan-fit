@@ -48,7 +48,12 @@ function makeEnv() {
 }
 
 function submit(env, id, fields) {
-  env.handleSubmit({ target: { id, data: fields }, preventDefault() {} });
+  const form = {
+    id: Object.hasOwn(fields, 'id') ? { value: fields.id } : id,
+    getAttribute: name => name === 'id' ? id : null,
+    data: fields
+  };
+  env.handleSubmit({ target: form, preventDefault() {} });
 }
 function click(env, action, fields = {}) {
   const button = { dataset: { action, ...fields } };
@@ -67,6 +72,7 @@ assert.match(env.el('app').innerHTML, /القصيرة|قصيرة/);
 submit(env, 'fitStartForm', { activity: 'moves', 'move-glute': 'on' });
 assert.equal(state().program.sessions[start], undefined, 'unapproved movement stays closed');
 submit(env, 'fitApprovalForm', { id: 'glute', note: 'توجيه الحركة', confirmed: 'on' });
+assert.equal(state().program.approvals.glute, 'توجيه الحركة', 'the named ID field does not hide the form ID');
 submit(env, 'fitStartForm', { activity: 'moves', 'move-glute': 'on' });
 submit(env, 'fitBeforeForm', { before: '2' });
 assert.equal(state().program.sessions[start].mode, 'short');

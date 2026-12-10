@@ -296,11 +296,12 @@ function handleClick(e) {
 }
 function handleSubmit(e){
  const form=e.target;
+ const formId=form.getAttribute('id');
  e.preventDefault();
  const d=Object.fromEntries(new FormData(form).entries());
  if(e.submitter?.name)d[e.submitter.name]=e.submitter.value;
- if(routines.submit(form.id,d)||food.submit(form.id,d))return;
- if(form.id==='mealForm'){
+ if(routines.submit(formId,d)||food.submit(formId,d))return;
+ if(formId==='mealForm'){
   const bounds = { cal: 4000, protein: 300, carbs: 600, fat: 300 };
   if (!d.name?.trim() || !validDate(d.date) ||
       Object.entries(bounds).some(([key, max]) => d[key] != null && d[key] !== '' && !validNumber(d[key], 0, max))) {
@@ -323,12 +324,12 @@ function handleSubmit(e){
   toast('انحفظت وجبتك، بالعافية ♡');
   return;
  }
- if(form.id==='weightForm'){
+ if(formId==='weightForm'){
   if(!validDate(d.date)||!validNumber(d.kg,25,350)){toast('تأكدي من التاريخ والوزن');return}
   const previous=state.weights;state.weights=previous.filter(x=>x.date!==d.date);state.weights.push({date:d.date,kg:Number(d.kg)});
   if(!save()){state.weights=previous;return}confetti();render(true);toast('سجّلنا القياس، وشكرًا لاهتمامك بنفسك');return;
  }
- if(form.id==='habitForm'){
+ if(formId==='habitForm'){
   if (habitMeasures.some(({ key, max }) => d[key] != null && d[key] !== '' && !validNumber(d[key], 0, max))) {
     toast('تأكدي من دقائق المشي والنوم والماء');
     return;
@@ -348,7 +349,7 @@ function handleSubmit(e){
   toast('شكراً إنك اعتنيتِ بيومك ♡');
   return;
  }
- if(form.id==='settingsForm'){
+ if(formId==='settingsForm'){
   const ranges = { startWeight: [25,350], targetWeight: [25,350], height: [100,230], age: [18,100] };
   if (!validDate(d.startDate) || Object.entries(ranges).some(([key, [min, max]]) =>
     d[key] !== '' && !validNumber(d[key], min, max))) {
