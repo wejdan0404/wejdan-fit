@@ -44,7 +44,7 @@ function makeEnv() {
     'globalThis.test={getState:()=>state,handleClick,handleSubmit,today,importJSON,workoutHistory,nutrientCoverage,routines,food,weeklySnapshot};init();})();'
   );
   vm.runInContext(app, context);
-  return { ...context.test, el };
+  return { ...context.test, el, document };
 }
 
 function submit(env, id, fields) {
@@ -164,6 +164,83 @@ assert.equal(state().meals.length, 2, 'new backups accept meals without calories
 const snapshot = JSON.stringify(state());
 env.importJSON({ text: JSON.stringify({ settings: {}, weights: [], meals: [{ date: env.today(), cal: -1 }], workouts: {} }) });
 assert.equal(JSON.stringify(state()), snapshot, 'invalid backup keeps existing rows');
+
+const beforeReminderTests = clock;
+const reminderEnv = makeEnv();
+const setReminderClock = (day, hour, minute) => { clock = new Date(2026, 11, day, hour, minute).getTime(); };
+const reminderToast = reminderEnv.el('toast');
+const checkReminder = expected => {
+  reminderToast.textContent = '';
+  reminderEnv.routines.tick();
+  assert.equal(reminderToast.textContent.startsWith('موعد تذكير التمرين'), expected);
+};
+setReminderClock(13, 18, 29);
+reminderEnv.importJSON({ text: JSON.stringify({
+  settings: { setupComplete: true, startDate: '2026-12-14' },
+  weights: [], meals: [], workouts: {}
+}) });
+submit(reminderEnv, 'fitReminderForm', { time: '18:30' });
+setReminderClock(13, 18, 35);
+assert.match(reminderEnv.routines.calendar(), /DTSTART:20261214T183000/);
+assert.doesNotMatch(reminderEnv.routines.calendar(), /DTSTART:20261213T/);
+checkReminder(false);
+setReminderClock(14, 18, 30);
+checkReminder(true);
+setReminderClock(15, 18, 29);
+submit(reminderEnv, 'fitScheduleForm', { day: '0' });
+submit(reminderEnv, 'fitReminderForm', { time: '' });
+setReminderClock(15, 18, 30);
+checkReminder(false);
+setReminderClock(15, 18, 29);
+submit(reminderEnv, 'fitReminderForm', { time: '18:30' });
+checkReminder(false);
+setReminderClock(15, 18, 40);
+reminderEnv.document.visibilityState = 'hidden';
+checkReminder(false);
+reminderEnv.document.visibilityState = 'visible';
+checkReminder(true);
+checkReminder(false);
+setReminderClock(16, 19, 0);
+checkReminder(false);
+setReminderClock(17, 18, 21);
+submit(reminderEnv, 'fitScheduleForm', { day: '6' });
+setReminderClock(17, 18, 35);
+checkReminder(false);
+setReminderClock(18, 18, 10);
+submit(reminderEnv, 'fitApprovalForm', { id: 'walk', note: 'توجيه تجريبي', confirmed: 'on' });
+submit(reminderEnv, 'fitStartForm', { activity: 'walk' });
+submit(reminderEnv, 'fitBeforeForm', { before: '2', symptoms: 'on' });
+setReminderClock(18, 18, 35);
+checkReminder(false);
+setReminderClock(19, 18, 35);
+assert.equal(reminderEnv.routines.needsReview(), true);
+checkReminder(false);
+
+setReminderClock(20, 23, 40);
+reminderEnv.importJSON({ text: JSON.stringify({
+  settings: { setupComplete: true, startDate: '2026-12-21' },
+  weights: [], meals: [], workouts: {}, program: { reminder: '23:50' }
+}) });
+setReminderClock(21, 0, 5);
+checkReminder(false);
+setReminderClock(22, 0, 5);
+reminderEnv.document.visibilityState = 'hidden';
+checkReminder(false);
+reminderEnv.document.visibilityState = 'visible';
+checkReminder(true);
+checkReminder(false);
+setReminderClock(23, 0, 20);
+checkReminder(false);
+setReminderClock(23, 23, 40);
+submit(reminderEnv, 'fitScheduleForm', { day: '6' });
+setReminderClock(24, 0, 5);
+checkReminder(false);
+setReminderClock(24, 23, 40);
+submit(reminderEnv, 'fitStartForm', { activity: 'rest' });
+setReminderClock(25, 0, 5);
+checkReminder(false);
+clock = beforeReminderTests;
+
 env.importJSON({ text: JSON.stringify({
   settings: { setupComplete: true, startDate: start }, weights: [], meals: [{ name: 'وجبة قديمة', date: start, cal: 300 }],
   workouts: { [start + '__A']: { session: 'A', finished: true, metrics: { A01: { reps: 8, kg: 0.5 } } } }

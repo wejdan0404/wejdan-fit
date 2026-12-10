@@ -106,12 +106,12 @@ function restoreProgram(raw, validDate) {
 
 function createRoutines({ getState, today, dayOffset, prettyDate, validDate, validNumber, fmt, esc, pageHeader, save, render, navigate, toast, openModal, closeModal }) {
   const get = () => getState().program;
+  const planAnchor = () => get().anchor || { date: getState().settings.startDate, index: 0 };
   let mode = 'full';
   let lastReminder = '';
 
   function planDay(date = today()) {
-    const state = getState();
-    const anchor = get().anchor || { date: state.settings.startDate, index: 0 };
+    const anchor = planAnchor();
     return date < anchor.date ? 0 : cycle(anchor.index + dayNumber(date) - dayNumber(anchor.date));
   }
 
@@ -361,7 +361,7 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
         <label class="fit-check"><input type="checkbox" name="badges" ${get().badges ? 'checked' : ''}> أظهري شاراتي الشخصية</label>
         <button class="btn primary small" type="submit">حفظ التفضيلات</button>
       </form>
-      ${get().reminder ? '<p class="subtle">يظهر التنبيه داخل التطبيق وهو مفتوح. للتنبيه وهو مغلق، استوردي المواعيد إلى تطبيق تقويم يدعم التنبيهات. إذا عدّلتِ وقتك أو أيامك لاحقًا، احذفي المواعيد القديمة من التقويم قبل استيراد الجديدة.</p><button class="btn outline small" data-action="fit-calendar">تنزيل مواعيد التقويم</button>' : ''}
+      ${get().reminder ? '<p class="subtle">يظهر التذكير وأنتِ على شاشة التطبيق في أول ٣٠ دقيقة من الموعد. للتنبيه وهو مغلق، استوردي المواعيد إلى تطبيق تقويم يدعم التنبيهات. إذا عدّلتِ وقتك أو أيامك لاحقًا، احذفي المواعيد القديمة من التقويم قبل استيراد الجديدة.</p><button class="btn outline small" data-action="fit-calendar">تنزيل مواعيد التقويم</button>' : ''}
     </section>`;
   }
 
@@ -369,7 +369,7 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
     if (!get().reminder) return '';
     const now = new Date();
     const nowStamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
-    const anchor = get().anchor?.date || getState().settings.startDate;
+    const { date: anchor } = planAnchor();
     let date = anchor > today() ? anchor : today();
     if (date === today() && now.toTimeString().slice(0, 5) >= get().reminder) date = dayOffset(date, 1);
     const clock = get().reminder.replace(':', '') + '00';
@@ -409,11 +409,21 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
       timer.textContent = left ? Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') :
         'انتهت الخمس دقائق. سجّلي ما سويتيه.';
     }
-    if (get().reminder && !entry && planDay() !== 6 && lastReminder !== date &&
-      new Date().toTimeString().slice(0, 5) === get().reminder) {
-      lastReminder = date;
-      toast('موعدك مع الحركة. حتى خمس دقائق تكفي للبداية.');
-    }
+    const reminder = get().reminder;
+    if (!reminder || entry || document.visibilityState === 'hidden') return;
+
+    const [hour, minute] = reminder.split(':').map(Number);
+    const now = new Date();
+    const elapsed = (now.getHours() - hour) * 60 + now.getMinutes() - minute;
+    const afterMidnight = elapsed < 0;
+    if (elapsed + (afterMidnight ? 24 * 60 : 0) >= 30) return;
+    const scheduledDate = afterMidnight ? dayOffset(date, -1) : date;
+    if (scheduledDate === lastReminder || scheduledDate < planAnchor().date || planDay(scheduledDate) === 6 ||
+        get().sessions[scheduledDate] || needsReview()) return;
+
+    lastReminder = scheduledDate;
+    toast(afterMidnight ? 'موعد تذكير التمرين كان قبل منتصف الليل. افتحي خطتك وشوفي الخيارات المتاحة.' :
+      'موعد تذكير التمرين. افتحي خطة اليوم وشوفي الخيارات المتاحة.');
   }
 
   function progress() {
