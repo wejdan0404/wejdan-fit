@@ -95,6 +95,17 @@ assert.equal(state().meals.length, 0);
 submit(env, 'mealForm', { name: 'بيض وخبز', date: env.today(), slot: 'غداء', cal: '', favorite: 'on', ingredients: 'بيض، خبز' });
 assert.equal(state().meals[0].cal, null);
 assert.equal(env.nutrientCoverage().cal, false);
+const savedMeal = state().foodPlan.favorites[0];
+const loggedMealCount = state().meals.length;
+env.food.actions('food-edit-saved', { dataset: { id: savedMeal.id } });
+assert.match(env.el('modalRoot').innerHTML, /id="savedMealForm"/);
+submit(env, 'savedMealForm', { id: savedMeal.id, name: 'بيض وخبز معدّل', slot: 'فطور', ingredients: 'بيض، خبز أسمر', cal: '320', protein: '18', carbs: '', fat: '' });
+assert.equal(state().foodPlan.favorites.length, 1, 'editing a saved meal updates the existing template');
+assert.equal(state().foodPlan.favorites[0].id, savedMeal.id, 'saved template keeps its stable ID');
+assert.equal(state().foodPlan.favorites[0].name, 'بيض وخبز معدّل');
+assert.equal(state().foodPlan.favorites[0].cal, 320);
+assert.equal(state().foodPlan.favorites[0].carbs, null, 'blank nutrient stays unrecorded');
+assert.equal(state().meals.length, loggedMealCount, 'editing a saved meal does not add a food log');
 // Render a separate view so nutrition fixtures do not affect the saved-meal tests.
 const calorieEnv = makeEnv();
 const calorieState = calorieEnv.getState();
