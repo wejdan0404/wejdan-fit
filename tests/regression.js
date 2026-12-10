@@ -55,6 +55,72 @@ function click(env, action, fields = {}) {
   env.handleClick({ target: { closest: selector => selector === '[data-action]' ? button : null } });
 }
 
+{
+  const initialClock = clock;
+  const progression = makeEnv();
+  const startGluteSession = minutes => {
+    submit(progression, 'fitScheduleForm', { day: '0' });
+    submit(progression, 'fitStartForm', { activity: 'moves', 'move-glute': 'on' });
+    submit(progression, 'fitBeforeForm', { before: '1' });
+    submit(progression, 'fitLogForm', { date: progression.today(), minutes, effort: '', after: '1' });
+  };
+  click(progression, 'skip-setup');
+  click(progression, 'fit-open');
+  submit(progression, 'fitApprovalForm', { id: 'glute', note: 'توجيه تجريبي', confirmed: 'on' });
+  const stoppedDate = progression.today();
+  startGluteSession('0');
+  clock += 86400000;
+  submit(progression, 'fitNextForm', { date: stoppedDate, next: '1' });
+  assert.ok(!progression.routines.canAdvance(), 'a session with no actual movement does not qualify');
+  submit(progression, 'fitWeekForm', { confirmed: 'on' });
+  assert.equal(progression.getState().program.week, 1);
+
+  const practicedDate = progression.today();
+  startGluteSession('4');
+  assert.ok(!progression.routines.canAdvance(), 'the following-day response is required');
+  clock += 86400000;
+  submit(progression, 'fitNextForm', { date: practicedDate, next: '1' });
+  startGluteSession('0');
+  assert.ok(progression.routines.canAdvance(), 'a later zero-minute entry does not erase a qualifying session');
+  submit(progression, 'fitLogForm', { date: progression.today(), minutes: '0', effort: '', after: '1', symptoms: 'on' });
+  assert.ok(!progression.routines.canAdvance(), 'symptoms still require review even when no movement was recorded');
+  clock += 1000;
+  submit(progression, 'fitHoldForm', { confirmed: 'on' });
+  assert.ok(progression.routines.canAdvance());
+  assert.equal(progression.getState().program.week, 1, 'the app does not advance automatically');
+  click(progression, 'fit-week', { id: '1' });
+  assert.match(progression.el('modalRoot').innerHTML, /id="fitWeekForm"/);
+  submit(progression, 'fitWeekForm', {});
+  assert.equal(progression.getState().program.week, 1);
+  submit(progression, 'fitWeekForm', { confirmed: 'on' });
+  assert.equal(progression.getState().program.week, 2);
+  assert.ok(!progression.routines.canAdvance(), 'the same session cannot advance the next week');
+
+  clock = initialClock;
+  const sessionDate = progression.today();
+  const futureDate = '2026-12-09';
+  const reviewedSession = { day: 0, mode: 'full', activity: 'moves', week: 1,
+    selected: ['glute'], done: true, minutes: 4, before: 1, after: 1, next: 1 };
+  const restoreReview = sessions => progression.importJSON({ text: JSON.stringify({
+    settings: { setupComplete: true, startDate: sessionDate },
+    weights: [], meals: [], workouts: {}, program: { week: 1, sessions }
+  }) });
+  restoreReview({ [futureDate]: reviewedSession });
+  assert.equal(progression.getState().program.sessions[futureDate].minutes, 4, 'the backup keeps future-dated entries');
+  assert.ok(!progression.routines.canAdvance(), 'a future-dated session does not qualify');
+  restoreReview({ [sessionDate]: reviewedSession });
+  assert.ok(!progression.routines.canAdvance(), 'a same-day entry cannot satisfy next-day follow-up');
+  submit(progression, 'fitWeekForm', { confirmed: 'on' });
+  assert.equal(progression.getState().program.week, 1, 'confirmation cannot bypass the date check');
+  clock += 86400000;
+  assert.ok(progression.routines.canAdvance(), 'the restored session qualifies once the follow-up day arrives');
+  restoreReview({ [sessionDate]: reviewedSession, '2026-12-10': { ...reviewedSession, next: null } });
+  assert.ok(progression.routines.canAdvance(), 'a future entry does not replace the latest past session');
+
+  clock = initialClock;
+  data.clear();
+}
+
 const env = makeEnv();
 const state = env.getState;
 const start = env.today();
