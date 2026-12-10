@@ -5,6 +5,8 @@
 'use strict';
 const { createRoutines, restoreProgram, programDefaults } = window.FitRoutines;
 const { createMeals, restoreFood, defaults: foodDefaults, isRecordedNutrient } = window.FitMeals;
+const { createMealTools, restoreMealTools, photo: safePhoto } = window.FitMealTools;
+const { createHabitsTools, restoreHabitsTools } = window.FitHabitsTools;
 const KEY='wejdan-fit-app-v1';
 const BASE={version:1,settings:{startDate:'2026-11-23',startWeight:0,targetWeight:0,height:0,age:0,setupComplete:false,activity:'قليل جدًا',goalHigh:1650,goalMedium:1500,protein:100,carbHigh:200,carbMedium:140,fatHigh:50,fatMedium:60,trainingSets:1,theme:'light'},weights:[],meals:[],habits:{},workouts:{},foodModes:{},feelings:{},program:programDefaults(),foodPlan:foodDefaults()};
 const deep=x=>JSON.parse(JSON.stringify(x));
@@ -13,9 +15,13 @@ function migrate(raw) {
     settings: { ...BASE.settings, ...raw.settings,
       startDate: validDate(raw.settings?.startDate) ? raw.settings.startDate : today() },
     weights: Array.isArray(raw.weights) ? raw.weights : [],
-    meals: Array.isArray(raw.meals) ? raw.meals : [],
+    meals: Array.isArray(raw.meals) ? raw.meals.filter(meal => meal && validDate(meal.date)).map((meal, index) => ({
+      ...meal, id: typeof meal.id === 'string' && meal.id ? meal.id : 'legacy_meal_' + index,
+      photo: safePhoto(meal.photo), draft: meal.draft === true
+    })) : [],
     habits: raw.habits || {}, workouts: raw.workouts || {}, foodModes: raw.foodModes || {},
-    program: restoreProgram(raw.program, validDate), foodPlan: restoreFood(raw.foodPlan, validDate, validNumber) };
+    program: restoreProgram(raw.program, validDate), foodPlan: restoreFood(raw.foodPlan, validDate, validNumber),
+    mealTools: restoreMealTools(raw.mealTools, validDate), habitTools: restoreHabitsTools(raw.habitTools, validDate) };
 }
 function parseSaved() {
   try {
@@ -25,7 +31,7 @@ function parseSaved() {
   return migrate({});
 }
 let deferredInstallPrompt=null;
-let modalReturnFocus=null,ingredientRowCount=0;
+let modalReturnFocus=null;
 let state, view='home', toastTimer=null;
 const NAV=[['home','اليوم','home'],['workout','تماريني','dumbbell'],['food','أكلي','utensils'],['progress','تقدّمي','chart'],['more','المزيد','sparkles']];
 const icons={home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',dumbbell:'<path d="m6.5 6.5 11 11M3 10l7-7M14 21l7-7M5 12l7-7M12 19l7-7"/>',utensils:'<path d="M4 3v8a4 4 0 0 0 8 0V3M8 3v18M19 3v18M19 3c-3 2-3 8 0 9"/>',chart:'<path d="M3 3v18h18M6 16l5-5 4 3 5-8"/>',sparkles:'<path d="m12 3 1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6zM19 17l.8 2.2L22 20l-2.2.8L19 23l-.8-2.2L16 20l2.2-.8z"/>',moon:'<path d="M20 14.2A8 8 0 0 1 9.8 4 8.4 8.4 0 1 0 20 14.2Z"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4"/>',heart:'<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 1 0-7.8 7.8L12 20.4l8.8-8.9a5.5 5.5 0 0 0 0-7.8z"/>',check:'<path d="m4 12 5 5L20 6"/>',weight:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M9 11a3 3 0 0 1 6 0m-3 0v3"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4m8-4v4M3 10h18"/>',play:'<path d="m8 5 12 7-12 7z"/>',info:'<circle cx="12" cy="12" r="10"/><path d="M12 11v6m0-10h.01"/>',award:'<circle cx="12" cy="9" r="6"/><path d="m7 14-2 8 7-3 7 3-2-8"/>',walk:'<circle cx="14" cy="4" r="2"/><path d="m6 20 3-6 3 2 2 6m-5-8 2-5 4 2 2 4m-6-8-3 4"/>',sleep:'<path d="M20 15A8 8 0 0 1 9 4 8 8 0 1 0 20 15Z"/>',add:'<path d="M12 5v14M5 12h14"/>',trash:'<path d="M3 6h18M8 6V4h8v2m-9 0 1 15h8l1-15M10 10v7m4-7v7"/>',download:'<path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/>',upload:'<path d="M12 17V5m-5 5 5-5 5 5M5 17v4h14v-4"/>',warning:'<path d="m12 3 10 18H2zM12 9v5m0 3v.3"/>',close:'<path d="M5 5l14 14M19 5 5 19"/>',coffee:'<path d="M3 8h14v7a7 7 0 0 1-14 0zM17 9h2a3 3 0 1 1 0 6h-2M2 21h18"/>'};
@@ -75,13 +81,16 @@ const featureContext = {
   fmt, esc, pageHeader, save, render, navigate, toast, openModal, closeModal
 };
 const routines = createRoutines(featureContext);
-const food = createMeals({ ...featureContext, mealModal, targets, foodType, nutrientTotal, nutrientCoverage, weeklySnapshot });
+const mealTools = createMealTools({ ...featureContext, mealModal, ingredientModal, targets, isRecordedNutrient });
+const food = createMeals({ ...featureContext, mealModal, targets, foodType, nutrientTotal, nutrientCoverage, weeklySnapshot, mealTools });
+const habitTools = createHabitsTools({ ...featureContext, routines, openQuickMeal: () => mealModal(null, null, { quick: true }) });
 
 function homeView() {
   const meals = todayMeals().length;
   const habits = state.habits[today()] || {};
   return `${pageHeader('أهلًا بكِ في فيت وجدان', 'اختاري اللي يناسب وقتك وطاقتك اليوم.')}
     ${routines.homeCard()}
+    ${habitTools.plansCard()}
     <div class="grid two feature-grid feature-section">
       <section class="card"><div class="card-header"><div><h2>أكلك اليوم</h2>
         <span class="card-sub">${meals ? fmt(meals) + ' وجبة أو سناك مسجّل' : 'سجّلي وجبة من أكلك المعتاد'}</span></div></div>
@@ -111,6 +120,7 @@ function progressView(){const weight=lastWeight(),loss=Math.max(0,n(state.settin
 <section class="grid two" style="margin-top:19px;align-items:start"><article class="card"><div class="card-header"><h2>تطور الوزن</h2><span class="tag outline">${state.settings.targetWeight ? 'الهدف ' + fmt(state.settings.targetWeight) + ' كجم' : 'اختياري'}</span></div>${weightChart(weights)}<div class="soft-rule"></div><form id="weightForm"><div class="form-row"><label class="field">التاريخ<input type="date" name="date" required value="${today()}"/></label><label class="field">الوزن (كجم)<input type="number" name="kg" min="25" max="350" step="0.1" required placeholder="مثال: 79.5"/></label><button class="btn primary" type="submit">حفظ</button></div></form><p class="subtle">سجّلي وزنك عند رغبتك، ويفضل في ظروف قياس متشابهة. التذبذب اليومي طبيعي.</p></article>
 <article class="card"><div class="card-header"><h2>رعاية جسمك اليوم</h2><span class="tag outline">الراحة إنجاز</span></div><form id="habitForm"><p class="subtle">سجّلي اللي يناسبك واتركي الباقي فاضي.</p><div class="form-grid">${habitNumberFields(hab)}<label class="field">طاقة اليوم<select name="energy">${[['','بدون تقييم'],['1','قليلة جدًا'],['2','قليلة'],['3','متوسطة'],['4','جيدة'],['5','ممتازة']].map(([v,l])=>`<option value="${v}" ${String(hab.energy||'')===v?'selected':''}>${l}</option>`).join('')}</select></label></div><label class="field" style="margin-top:12px">ملاحظة لجسمك أو مزاجك<textarea name="note" placeholder="كيف كان جسمك اليوم؟ هل احتجتِ راحة؟">${esc(hab.note||'')}</textarea></label><div class="actions-row" style="margin-top:12px"><button class="btn primary" type="submit">${I('heart')} حفظ اليوم</button><span class="subtle">ما فيه هدف ماء أو مشي مفروض عليك</span></div></form></article></section>
 ${routines.progress()}
+${habitTools.progress()}
 ${food.review()}
 <section class="card" style="margin-top:19px"><div class="card-header"><h2>سجل جلسات A وB السابقة</h2><span class="tag outline">آخر 12 جلسة</span></div>${workoutHistory()}</section>
 <section class="card" style="margin-top:19px"><div class="card-header"><h2>سجل الميزان</h2><span class="tag outline">اختياري تمامًا</span></div>${weights.length?`<div class="table-wrap"><table class="data-table"><thead><tr><th>التاريخ</th><th>الوزن</th><th>التحكم</th></tr></thead><tbody>${weights.slice().reverse().map(x=>`<tr><td>${esc(x.date)}</td><td><span class="num">${fmt(x.kg,1)}</span> كجم</td><td><button class="btn-plain" data-action="delete-weight" data-date="${esc(x.date)}">حذف</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">لا توجد قياسات وزن مسجّلة بعد.</div>'}</section>`}
@@ -121,6 +131,7 @@ function moreView() {
     ['height','الطول (سم)',100,230],['age','العمر (سنة)',18,100]];
   return `${pageHeader('المزيد', 'تفضيلاتك وحفظ بياناتك.')}
     ${routines.preferences()}
+    ${habitTools.settings()}
     <div class="grid two feature-grid feature-section">
       <section class="card"><h2>ملفك وهدفك</h2><form class="feature-form" id="settingsForm">
         <div class="form-grid">${fields.map(([key, label, min, max]) => `<label class="field">${label}
@@ -128,7 +139,7 @@ function moreView() {
         <label class="field">تاريخ بداية الخطة<input name="startDate" type="date" required value="${esc(s.startDate)}"></label>
         <button type="submit" class="btn primary small">حفظ ملفك</button>
       </form></section>
-      <article class="grid" style="gap:18px">${state.foodPlan.mode === 'calories' && s.startWeight && s.height && s.age ? `<section class="card">
+      <article class="grid" style="gap:18px">${mealTools.numbersVisible() && s.startWeight && s.height && s.age ? `<section class="card">
         <h2>تقدير احتياج الطاقة</h2><p>في الراحة: ${fmt(10*s.startWeight+6.25*s.height-5*s.age-161)} سعرة.</p>
         <p class="subtle">معادلة تقديرية تعتمد على العمر والطول والوزن. <a href="https://pubmed.ncbi.nlm.nih.gov/2305711/" target="_blank" rel="noopener noreferrer">مصدر المعادلة</a></p></section>` : ''}<section class="card"><h2>ثبّتي التطبيق على جوالك</h2>
         <button class="btn secondary" data-action="install-help">طريقة التثبيت</button></section>
@@ -146,25 +157,168 @@ function moreView() {
 }
 function openModal(title,body){if(!modalReturnFocus&&document.activeElement?.focus)modalReturnFocus=document.activeElement;closeModal(false);const modal=document.getElementById('modalRoot');modal.innerHTML=`<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="modal-head"><h2>${esc(title)}</h2><button class="icon-button" data-action="close-modal" aria-label="إغلاق">${I('close')}</button></div>${body}</div></div>`;document.body.style.overflow='hidden';modal.querySelector('.icon-button')?.focus()}
 function closeModal(restore=true){document.getElementById('modalRoot').innerHTML='';document.body.style.overflow='';if(restore){const focused=modalReturnFocus;modalReturnFocus=null;if(focused?.isConnected)focused.focus({preventScroll:true})}}
-function ingredientRow(){const i=++ingredientRowCount;return `<div class="ingredient-row" data-row="${i}"><div class="ingredient-row-head"><strong>مكوّن ${i}</strong><button class="btn-plain" type="button" data-action="ingredient-remove" aria-label="حذف مكون">حذف</button></div><div class="form-grid thirds"><label class="field">اسم المكوّن<input data-ingredient="name" type="text" placeholder="أرز مطبوخ" maxlength="70" required></label><label class="field">الكمية بالجرام<input data-ingredient="grams" type="number" inputmode="decimal" min="0.1" max="10000" step="any" placeholder="150" required></label><label class="field">سعرة لكل 100 جم<input data-ingredient="cal" type="number" inputmode="decimal" min="0" max="900" step="any" placeholder="130" required></label></div><div class="form-grid thirds"><label class="field">بروتين / 100 جم<input data-ingredient="protein" type="number" min="0" max="100" step="any" placeholder="اختياري"></label><label class="field">كارب / 100 جم<input data-ingredient="carbs" type="number" min="0" max="100" step="any" placeholder="اختياري"></label><label class="field">دهون / 100 جم<input data-ingredient="fat" type="number" min="0" max="100" step="any" placeholder="اختياري"></label></div></div>`}
-function ingredientModal(){ingredientRowCount=0;openModal('حاسبة مقادير الوجبة',`<p class="muted">أدخلي وزن كل مكوّن وقيمته لكل 100 جم من الملصق أو مصدر موثوق. الناتج تقدير يعتمد على مدخلاتك، وليس تحليلًا تلقائيًا للطعام.</p><div class="alert warn" style="margin-bottom:15px">راجعي ملصقات المكونات إذا عندك حساسية غذائية.</div><div id="ingredientRows">${ingredientRow()}</div><div class="actions-row" style="margin-top:12px"><button class="btn secondary small" type="button" data-action="ingredient-add">+ مكوّن آخر</button><button class="btn outline small" type="button" data-action="ingredient-calculate">احسبي الإجمالي</button></div><div id="ingredientResult" role="status" aria-live="polite" class="ingredient-result" hidden></div><button class="btn primary block" style="margin-top:18px" type="button" data-action="ingredient-to-meal">سجّلي الناتج كوجبة</button>`)}
-function ingredientTotal(){const rows=Array.from(document.querySelectorAll('.ingredient-row'));if(!rows.length){toast('أضيفي مكونًا واحدًا على الأقل');return null}const out={name:[],cal:0,protein:0,carbs:0,fat:0,known:{protein:true,carbs:true,fat:true}};for(const row of rows){const get=k=>row.querySelector(`[data-ingredient="${k}"]`)?.value??'';const grams=get('grams'),cal=get('cal'),name=get('name').trim();if(!name||!validNumber(grams,0.1,10000)||!validNumber(cal,0,900)){toast('أدخلي اسم كل مكون ووزنه وسعراته لكل 100 جم');return null}const w=Number(grams)/100;out.name.push(name);out.cal+=w*Number(cal);for(const key of ['protein','carbs','fat']){const v=get(key);if(v===''){out.known[key]=false;continue}if(!validNumber(v,0,100)){toast('راجعي قيم الماكروز: لكل 100 جم، من 0 إلى 100');return null}out[key]+=w*Number(v)}}if(out.cal>4000){toast('الإجمالي أكبر من 4000 سعرة؛ راجعي المقادير');return null}out.ingredients=out.name.slice();out.name=out.name.join("، ");out.cal=Math.round(out.cal);for(const k of ['protein','carbs','fat'])out[k]=out.known[k]?Math.round(out[k]*10)/10:null;return out}
-function ingredientPreview(){const t=ingredientTotal();if(!t)return null;const node=document.getElementById('ingredientResult');if(node){node.hidden=false;node.textContent=`الوجبة: ${t.cal} سعرة · بروتين ${t.protein===null?'غير مكتمل':t.protein+' جم'} · كارب ${t.carbs===null?'غير مكتمل':t.carbs+' جم'} · دهون ${t.fat===null?'غير مكتمل':t.fat+' جم'}`;}return t}
-function mealModal(idea = null, calculated = null) {
+const ingredientFields = [
+  ['name', 'اسم المكوّن', 'type="text" maxlength="70" required'],
+  ['grams', 'الكمية بالجرام', 'type="number" min="0.1" max="10000" required'],
+  ['cal', 'سعرة لكل ١٠٠ جم', 'type="number" min="0" max="900" required'],
+  ['protein', 'بروتين / ١٠٠ جم', 'type="number" min="0" max="100"'],
+  ['carbs', 'كارب / ١٠٠ جم', 'type="number" min="0" max="100"'],
+  ['fat', 'دهون / ١٠٠ جم', 'type="number" min="0" max="100"']
+];
+
+function ingredientRow(component = {}) {
+  const fields = ingredientFields.map(([key, label, attrs]) => `<label class="field">${label}
+    <input data-ingredient="${key}" ${attrs} ${key === 'name' ? '' : 'inputmode="decimal" step="any"'}
+      value="${esc(component[key] ?? '')}"></label>`);
+  return `<div class="ingredient-row"><div class="ingredient-row-head"><strong>مكوّن</strong>
+    <button class="btn-plain" type="button" data-action="ingredient-remove" aria-label="حذف مكوّن">حذف</button></div>
+    <div class="form-grid thirds">${fields.slice(0, 3).join('')}</div><div class="form-grid thirds">${fields.slice(3).join('')}</div></div>`;
+}
+
+function ingredientModal(recipe = null) {
+  const components = recipe?.components.length ? recipe.components : [{}];
+  openModal(recipe ? 'وصفة من قدر البيت' : 'حاسبة مقادير الوجبة', `<p class="muted">أدخلي وزن كل مكوّن وقيمته لكل ١٠٠ جم من الملصق أو مصدر موثوق. الناتج تقدير حسب مدخلاتك.</p>
+    <form id="ingredientForm" class="feature-form">
+      ${recipe ? `<input name="recipeId" type="hidden" value="${esc(recipe.id || '')}">
+        <div class="form-grid"><label class="field">اسم الوصفة<input name="recipeName" maxlength="100" required value="${esc(recipe.name)}"></label>
+        <label class="field">عدد الحصص في القدر<input name="servings" type="number" min="1" max="100" required value="${recipe.servings}"></label></div>` : ''}
+      <div id="ingredientRows">${components.map(ingredientRow).join('')}</div>
+      <div class="actions-row"><button class="btn secondary small" type="button" data-action="ingredient-add">+ مكوّن آخر</button>
+        <button class="btn outline small" type="button" data-action="ingredient-calculate">احسبي الإجمالي</button></div>
+      <div id="ingredientResult" role="status" class="ingredient-result" hidden></div>
+      <div class="actions-row">${recipe ? `<button type="submit" class="btn primary">حفظ الوصفة</button>
+        ${recipe.id ? `<button type="button" class="btn-plain" data-action="mealtool-recipe-delete" data-id="${recipe.id}">حذف الوصفة</button>` : ''}` :
+        '<button type="button" class="btn primary" data-action="ingredient-to-meal">سجّلي الناتج كوجبة</button>'}</div>
+    </form>`);
+}
+
+function ingredientTotal() {
+  const rows = Array.from(document.querySelectorAll('.ingredient-row'));
+  if (!rows.length || rows.length > 30) return null;
+  const components = [];
+  for (const row of rows) {
+    const get = key => row.querySelector(`[data-ingredient="${key}"]`)?.value.trim() || '';
+    const name = get('name');
+    const grams = get('grams');
+    const cal = get('cal');
+    if (!name || !validNumber(grams, 0.1, 10000) || !validNumber(cal, 0, 900)) {
+      toast('أدخلي اسم كل مكوّن ووزنه وسعراته لكل ١٠٠ جم.');
+      return null;
+    }
+    const macros = ['protein', 'carbs', 'fat'].map(key => [key, get(key)]);
+    if (macros.some(([, value]) => value && !validNumber(value, 0, 100))) {
+      toast('راجعي قيم الماكروز لكل ١٠٠ جم.');
+      return null;
+    }
+    components.push({ name: name.slice(0, 70), grams: Number(grams), cal: Number(cal),
+      ...Object.fromEntries(macros.map(([key, value]) => [key, value ? Number(value) : null])) });
+  }
+  const ingredients = components.map(item => item.name);
+  return { ...ingredientNutrition(components), name: ingredients.join('، ').slice(0, 100), ingredients, components };
+}
+
+function ingredientNutrition(components, servings = 1) {
+  return Object.fromEntries(['cal', 'protein', 'carbs', 'fat'].map(key => {
+    if (components.some(item => item[key] === null)) return [key, null];
+    const total = components.reduce((sum, item) => sum + item[key] * item.grams / 100, 0);
+    return [key, Math.round(total * 10 / servings) / 10];
+  }));
+}
+
+function ingredientPreview() {
+  const node = document.getElementById('ingredientResult');
+  const total = ingredientTotal();
+  if (!node) return total;
+  node.hidden = !total;
+  if (!total) return null;
+  const field = document.querySelector('#ingredientForm [name="servings"]');
+  const servings = Number(field?.value);
+  const describe = ({ cal, protein, carbs, fat }) => {
+    const grams = value => value === null ? 'غير مكتمل' : fmt(value, 1) + ' جم';
+    return `${fmt(cal, 1)} سعرة · بروتين ${grams(protein)} · كارب ${grams(carbs)} · دهون ${grams(fat)}`;
+  };
+  node.innerHTML = `<div>الإجمالي: ${describe(total)}</div>` +
+    (Number.isInteger(servings) && servings >= 1 && servings <= 100
+      ? `<div>الحصة تقريبًا: ${describe(ingredientNutrition(total.components, servings))}</div>`
+      : '');
+  return total;
+}
+
+let mealDraftPhoto = '';
+function mealModal(idea = null, calculated = null, options = {}) {
   const item = calculated || idea || {};
-  const countNutrition = state.foodPlan.mode === 'calories';
-  openModal('سجّلي وجبتك', `<form id="mealForm" class="feature-form">
-    <div class="form-grid"><label class="field">التاريخ<input type="date" name="date" required value="${today()}"></label>
+  const original = options.edit ? item : null;
+  const countNutrition = !options.quick && (options.details || mealTools.numbersVisible());
+  mealDraftPhoto = safePhoto(item.photo);
+  const title = original ? 'كمّلي تسجيل الوجبة' : options.quick ? 'تسجيل وجبة سريع' : 'سجّلي وجبتك';
+  openModal(title, `<form id="mealForm" class="feature-form">
+    <input type="hidden" name="entry" value="${esc(original?.id || '')}">
+    <input type="hidden" name="quick" value="${options.quick ? '1' : ''}">
+    <div class="form-grid"><label class="field">التاريخ<input type="date" name="date" required value="${esc(original?.date || today())}"></label>
     <label class="field">نوع الوجبة<select name="slot">${['فطور', 'غداء', 'عشاء', 'سناك', 'وجبة 1', 'وجبة 2', 'سناك اختياري'].map(slot =>
       `<option ${item.slot === slot ? 'selected' : ''}>${slot}</option>`).join('')}</select></label></div>
-    <label class="field">اسم الوجبة<input name="name" maxlength="100" required value="${esc(item.name || '')}"></label>
+    <label class="field">اسم الوجبة<input name="name" maxlength="100" ${options.quick ? 'placeholder="يكفي اسم أو صورة"' : 'required'} value="${esc(item.name || '')}"></label>
+    ${options.quick || original ? `<label class="field">صورة الوجبة (اختياري)<input type="file" id="mealPhoto" accept="image/*"></label>
+      <div id="mealPhotoPreview">${mealPhotoPreview()}</div><p id="mealPhotoStatus" class="subtle" role="status"></p>` : ''}
     ${countNutrition ? `<div class="form-grid">${[['cal','السعرات',4000],['protein','بروتين (جم)',300],['carbs','كارب (جم)',600],['fat','دهون (جم)',300]]
-      .map(([key, label, max]) => `<label class="field">${label}<input type="number" name="${key}" min="0" max="${max}" step="any" inputmode="decimal" value="${esc(item[key] ?? '')}" placeholder="اختياري"></label>`).join('')}</div>` :
+      .map(([key, label, max]) => `<label class="field">${label}<input type="number" name="${key}" min="0" max="${max}" step="any" inputmode="decimal"
+        value="${esc(item[key] ?? '')}" placeholder="اختياري"></label>`).join('')}</div>` :
       ['cal','protein','carbs','fat'].map(key => `<input type="hidden" name="${key}" value="${esc(item[key] ?? '')}">`).join('')}
-    <label class="fit-check"><input type="checkbox" name="favorite"> احفظيها ضمن وجباتي</label>
-    <label class="field">المكونات لحفظها مع الوجبة (اختياري)<textarea name="ingredients" maxlength="450" placeholder="افصلي بين الأصناف بفاصلة">${esc(Array.isArray(item.ingredients) ? item.ingredients.join('، ') : '')}</textarea></label>
-    <button class="btn primary block" type="submit">حفظ الوجبة</button>
-  </form>`);
+    ${original?.draft ? '<label class="fit-check"><input type="checkbox" name="finishDraft"> اعتبري تسجيل الوجبة مكتملًا حتى لو بدون أرقام</label>' : ''}
+    ${options.quick ? '<p class="subtle">ينحفظ تسجيلًا جزئيًا وتقدرين تكملينه لاحقًا.</p>' :
+      `<label class="fit-check"><input type="checkbox" name="favorite"> احفظيها ضمن وجباتي</label>
+      <label class="field">مكونات الوجبة (اختياري)<textarea name="ingredients" maxlength="450" placeholder="افصلي بين الأصناف بفاصلة">${esc(Array.isArray(item.ingredients) ? item.ingredients.join('، ') : '')}</textarea></label>`}
+    <button class="btn primary block" type="submit">${options.quick ? 'احفظي مؤقتًا' : 'حفظ الوجبة'}</button></form>`);
+}
+
+function mealPhotoPreview() {
+  return mealDraftPhoto ? `<div class="actions-row"><img class="meal-photo" src="${mealDraftPhoto}" alt="صورة وجبتك">
+    <button type="button" class="btn-plain" data-action="meal-remove-photo">إزالة الصورة</button></div>` : '';
+}
+
+async function loadMealPhoto(input) {
+  const file = input.files?.[0];
+  if (!file) return;
+  const form = input.form;
+  const submit = form.querySelector('[type="submit"]');
+  const status = form.querySelector('#mealPhotoStatus');
+  const image = new Image();
+  let url;
+  submit.disabled = true;
+  input.disabled = true;
+  status.textContent = 'نعالج الصورة على جهازك…';
+  try {
+    if (!file.type.startsWith('image/') || file.size > 20 * 1024 * 1024) throw Error('image');
+    url = URL.createObjectURL(file);
+    await new Promise((resolve, reject) => {
+      image.onload = resolve;
+      image.onerror = reject;
+      image.src = url;
+    });
+    if (!form.isConnected) return;
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, 440 / Math.max(image.naturalWidth, image.naturalHeight));
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const result = [0.72, 0.5, 0.3].map(quality => safePhoto(canvas.toDataURL('image/jpeg', quality))).find(Boolean);
+    if (!result) throw Error('image');
+    mealDraftPhoto = result;
+    form.querySelector('#mealPhotoPreview').innerHTML = mealPhotoPreview();
+    status.textContent = 'الصورة جاهزة للحفظ.';
+  } catch (_) {
+    if (form.isConnected) status.textContent = 'تعذّرت قراءة الصورة. جرّبي صورة JPEG أو PNG أصغر.';
+  } finally {
+    if (url) URL.revokeObjectURL(url);
+    if (form.isConnected) {
+      submit.disabled = false;
+      input.disabled = false;
+      input.value = '';
+    }
+  }
 }
 const habitMeasures = [
   { key: 'walk', label: 'مشي مريح (دقيقة)', max: 600, step: 1 },
@@ -206,6 +360,8 @@ function handleClick(e) {
   if (!button) return;
   const { action, id, date } = button.dataset;
   if (action.startsWith('fit-')) return routines.action(action, button);
+  if (action.startsWith('mealtool-')) return mealTools.actions(action.slice(9), button);
+  if (action.startsWith('habittool-')) return habitTools.actions(action.slice(10), button);
   if (action.startsWith('food-')) return food.actions(action, button);
   switch (action) {
     case 'close-modal':
@@ -228,16 +384,34 @@ function handleClick(e) {
       else {
         closeModal();
         render();
+        habitTools.consumeShortcut();
       }
       break;
     }
     case 'open-meal':
-      mealModal();
+      mealModal(null, null, { details: id === 'details' });
       break;
+    case 'open-quick-meal':
+      mealModal(null, null, { quick: true });
+      break;
+    case 'edit-meal': {
+      const item = state.meals.find(meal => meal.id === id);
+      if (item) mealModal(item, null, { edit: true, details: !state.mealTools.occasions[today()]?.hideNumbers });
+      break;
+    }
+    case 'meal-remove-photo': {
+      mealDraftPhoto = '';
+      const preview = document.getElementById('mealPhotoPreview');
+      if (preview) preview.innerHTML = '';
+      const status = document.getElementById('mealPhotoStatus');
+      if (status) status.textContent = 'تُزال الصورة عند الحفظ.';
+      break;
+    }
     case 'open-ingredient':
       ingredientModal();
       break;
     case 'ingredient-add':
+      if (document.querySelectorAll('.ingredient-row').length >= 30) return toast('الحد ٣٠ مكوّنًا للوصفة.');
       document.getElementById('ingredientRows')?.insertAdjacentHTML('beforeend', ingredientRow());
       document.getElementById('ingredientResult').hidden = true;
       break;
@@ -251,7 +425,8 @@ function handleClick(e) {
       break;
     case 'ingredient-to-meal': {
       const total = ingredientPreview();
-      if (total) mealModal(null, total);
+      if (total?.cal > 4000) toast('للكمية الكبيرة، احفظيها في «قدر البيت» وسجّلي حصتك فقط.');
+      else if (total) mealModal(null, total, { details: mealTools.numbersVisible() });
       break;
     }
     case 'open-habit':
@@ -296,39 +471,57 @@ function handleClick(e) {
 }
 function handleSubmit(e){
  const form=e.target;
+ const formId=form.getAttribute('id');
+ if (!formId) return;
  e.preventDefault();
  const d=Object.fromEntries(new FormData(form).entries());
  if(e.submitter?.name)d[e.submitter.name]=e.submitter.value;
- if(routines.submit(form.id,d)||food.submit(form.id,d))return;
- if(form.id==='mealForm'){
+ if(routines.submit(formId,d)||food.submit(formId,d)||mealTools.submit(formId,d)||habitTools.submit(formId,d))return;
+ if(formId==='ingredientForm'){
+  const total = ingredientTotal();
+  if (total && d.recipeName?.trim() && validNumber(d.servings, 1, 100) && Number.isInteger(Number(d.servings))) {
+    mealTools.recipeSave({ id: d.recipeId, name: d.recipeName.trim().slice(0, 100),
+      servings: Number(d.servings), components: total.components });
+  }
+  return;
+ }
+ if(formId==='mealForm'){
   const bounds = { cal: 4000, protein: 300, carbs: 600, fat: 300 };
-  if (!d.name?.trim() || !validDate(d.date) ||
+  const previousMeals = state.meals;
+  const original = d.entry ? previousMeals.find(meal => meal.id === d.entry) : null;
+  if (d.entry && !original) return toast('ما لقينا الوجبة لتعديلها.');
+  const photo = safePhoto(mealDraftPhoto);
+  const quick = d.quick === '1';
+  const name = d.name?.trim() || (quick && photo ? 'صورة وجبة' : '');
+  if (!name || !validDate(d.date) ||
       Object.entries(bounds).some(([key, max]) => d[key] != null && d[key] !== '' && !validNumber(d[key], 0, max))) {
-    toast('راجعي تاريخ الوجبة والقيم المدخلة');
+    toast('راجعي اسم أو صورة الوجبة، والتاريخ والقيم المدخلة.');
     return;
   }
-  const entry = { id: 'meal_' + Date.now() + '_' + Math.floor(Math.random() * 100000), date: d.date,
-    slot: String(d.slot || 'وجبة').slice(0, 40), name: d.name.trim().slice(0, 100),
-    ...Object.fromEntries(Object.keys(bounds).map(key => [key, d[key] == null || d[key] === '' ? null : Number(d[key])])) };
+  const nutrients = Object.fromEntries(Object.keys(bounds).map(key => [key, d[key] == null || d[key] === '' ? null : Number(d[key])]));
+  const entry = { ...original, id: original?.id || 'meal_' + Date.now() + '_' + Math.floor(Math.random() * 100000),
+    date: d.date, slot: String(d.slot || 'وجبة').slice(0, 40), name: name.slice(0, 100), ...nutrients, photo,
+    draft: quick || Boolean(original?.draft && nutrients.cal === null && d.finishDraft !== 'on') };
   const previous = state.foodPlan;
-  state.meals.push(entry);
+  state.meals = original ? previousMeals.map(item => item === original ? entry : item) : [...previousMeals, entry];
   state.foodPlan = { ...previous, favorites: food.favoriteEntry(entry, d) };
-  if(!save()) {
-    state.meals.pop();
+  if (!save()) {
+    state.meals = previousMeals;
     state.foodPlan = previous;
     return;
   }
+  mealDraftPhoto = '';
   closeModal();
   render(true);
-  toast('انحفظت وجبتك، بالعافية ♡');
+  toast(quick ? 'انحفظ التسجيل الجزئي.' : 'انحفظت وجبتك، بالعافية ♡');
   return;
  }
- if(form.id==='weightForm'){
+ if(formId==='weightForm'){
   if(!validDate(d.date)||!validNumber(d.kg,25,350)){toast('تأكدي من التاريخ والوزن');return}
   const previous=state.weights;state.weights=previous.filter(x=>x.date!==d.date);state.weights.push({date:d.date,kg:Number(d.kg)});
   if(!save()){state.weights=previous;return}confetti();render(true);toast('سجّلنا القياس، وشكرًا لاهتمامك بنفسك');return;
  }
- if(form.id==='habitForm'){
+ if(formId==='habitForm'){
   if (habitMeasures.some(({ key, max }) => d[key] != null && d[key] !== '' && !validNumber(d[key], 0, max))) {
     toast('تأكدي من دقائق المشي والنوم والماء');
     return;
@@ -348,7 +541,7 @@ function handleSubmit(e){
   toast('شكراً إنك اعتنيتِ بيومك ♡');
   return;
  }
- if(form.id==='settingsForm'){
+ if(formId==='settingsForm'){
   const ranges = { startWeight: [25,350], targetWeight: [25,350], height: [100,230], age: [18,100] };
   if (!validDate(d.startDate) || Object.entries(ranges).some(([key, [min, max]]) =>
     d[key] !== '' && !validNumber(d[key], min, max))) {
@@ -367,7 +560,8 @@ function handleSubmit(e){
 }
 function handleChange(e) {
   if (e.target.id === 'importPicker' && e.target.files?.length) importJSON(e.target.files[0]);
+  if (e.target.id === 'mealPhoto') loadMealPhoto(e.target);
 }
-function init(){window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstallPrompt=e});document.getElementById('installHelpBtn')?.addEventListener('click',installHelp);document.getElementById('themeSwitch').addEventListener('click',()=>{state.settings.theme=state.settings.theme==='dark'?'light':'dark';save();render(true)});document.addEventListener('click',handleClick);document.addEventListener('submit',handleSubmit);document.addEventListener('change',handleChange);setInterval(routines.tick, 1000);document.addEventListener('keydown',e=>{const modal=document.querySelector('#modalRoot .modal');if(e.key==='Escape'&&modal&&state.settings.setupComplete){closeModal();return}if(e.key==='Tab'&&modal){const focusables=Array.from(modal.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled])')).filter(x=>x.getClientRects().length);if(!focusables.length)return;const first=focusables[0],last=focusables[focusables.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}});render();save();if(!state.settings.setupComplete)onboard();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});}
+function init(){window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstallPrompt=e});document.getElementById('installHelpBtn')?.addEventListener('click',installHelp);document.getElementById('themeSwitch').addEventListener('click',()=>{state.settings.theme=state.settings.theme==='dark'?'light':'dark';save();render(true)});document.addEventListener('click',handleClick);document.addEventListener('submit',handleSubmit);document.addEventListener('change',handleChange);setInterval(routines.tick, 1000);document.addEventListener('keydown',e=>{const modal=document.querySelector('#modalRoot .modal');if(e.key==='Escape'&&modal&&state.settings.setupComplete){closeModal();return}if(e.key==='Tab'&&modal){const focusables=Array.from(modal.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled])')).filter(x=>x.getClientRects().length);if(!focusables.length)return;const first=focusables[0],last=focusables[focusables.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}});render();save();if(!state.settings.setupComplete)onboard();else habitTools.consumeShortcut();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});}
 init();
 })();

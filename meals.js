@@ -59,7 +59,7 @@ function restoreFood(raw, validDate, validNumber) {
   return result;
 }
 
-function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save, render, toast, openModal, closeModal, mealModal, targets, foodType, nutrientTotal, nutrientCoverage, weeklySnapshot }) {
+function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save, render, toast, openModal, closeModal, mealModal, targets, foodType, nutrientTotal, nutrientCoverage, weeklySnapshot, mealTools }) {
   const get = () => getState().foodPlan;
   let filters = { query: '', minutes: '', pantry: [] };
   const definitions = () => [...mealIdeas, ...get().favorites];
@@ -102,22 +102,32 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
     const state = getState();
     const plan = get();
     const meals = state.meals.filter(meal => meal.date === today());
-    const calories = plan.mode === 'calories';
+    const calories = mealTools.numbersVisible();
+    const olderDrafts = state.meals.filter(meal => meal.date < today() && meal.draft && meal.id)
+      .sort((a, b) => b.date.localeCompare(a.date));
     const tally = ingredientCounts();
     const selectedCues = plan.cues[today()] || [];
     return `${pageHeader('أكلي', 'سجّلي وجباتك المعتادة واختاري طريقة المتابعة اللي تناسبك.')}
       <section class="card plan-hero">
         <div class="card-header"><div><h2>تسجيل الأكل اليوم</h2><span class="card-sub">${fmt(meals.length)} وجبة أو سناك مسجّل</span></div>
-        <div class="pills" aria-label="طريقة متابعة الأكل">${[['habits','العادات'],['calories','السعرات']].map(([id, label]) =>
+        <div class="pills" aria-label="طريقة تسجيل الأكل">${[['habits','أسماء الوجبات'],['calories','المقادير والسعرات']].map(([id, label]) =>
           `<button class="pill ${plan.mode === id ? 'active' : ''}" data-action="food-track" data-id="${id}" aria-pressed="${plan.mode === id}">${label}</button>`).join('')}</div></div>
         <div class="actions-row"><button class="btn primary" data-action="open-meal">سجّلي وجبة</button>
+          <button class="btn outline" data-action="open-quick-meal" id="quickMealButton">سجّلي بسرعة</button>
           ${calories ? '<button class="btn outline" data-action="open-ingredient">حاسبة المقادير</button><button class="btn outline" data-action="food-target">تعديل أهدافي</button>' : ''}</div>
-        ${calories ? nutritionNumbers(meals) : ''}
+        ${calories ? nutritionNumbers(meals) + mealTools.coverageCard() : ''}
         ${meals.length ? `<ul class="status-list feature-section">${meals.map(meal => `<li class="entry">
+          ${meal.photo ? `<img class="meal-photo meal-thumbnail" src="${esc(meal.photo)}" alt="صورة ${esc(meal.name)}" loading="lazy">` : ''}
           <div class="entry-main"><strong>${esc(meal.name)}</strong><span>${esc(meal.slot)}
+          ${meal.draft ? ' · تسجيل جزئي' : ''}
           ${calories ? ' · ' + (hasLoggedCalories(meal) ? fmt(meal.cal) + ' سعرة' : 'السعرات غير مسجّلة') : ''}</span></div>
-          <button class="btn-plain" data-action="delete-meal" data-id="${esc(meal.id)}">حذف</button></li>`).join('')}</ul>` : ''}
+          ${meal.id ? `<div class="actions-row"><button class="btn-plain" data-action="edit-meal" data-id="${esc(meal.id)}">${meal.draft ? 'كمّلي' : 'تعديل'}</button>
+          <button class="btn-plain" data-action="delete-meal" data-id="${esc(meal.id)}">حذف</button></div>` : ''}</li>`).join('')}</ul>` : ''}
+        ${olderDrafts.length ? `<details class="feature-section"><summary>تسجيلات جزئية من أيام سابقة</summary><ul class="status-list">
+          ${olderDrafts.map(meal => `<li class="entry"><div class="entry-main"><strong>${esc(meal.name)}</strong><span>${esc(meal.date)}</span></div>
+            <button class="btn-plain" data-action="edit-meal" data-id="${esc(meal.id)}">كمّلي التسجيل</button></li>`).join('')}</ul></details>` : ''}
       </section>
+      ${mealTools.view()}
       <div class="grid two feature-grid feature-section">
         <section class="card"><h2>وجباتي المحفوظة</h2>
           ${plan.favorites.length ? `<ul class="status-list">${plan.favorites.map(meal => `<li class="meal-list-item"><strong>${esc(meal.name)}</strong>
@@ -170,7 +180,7 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
     const coverage = nutrientCoverage();
     const calorieCount = meals.filter(hasLoggedCalories).length;
     const calorieSum = fmt(sum.cal);
-    const partial = calorieCount > 0 && calorieCount < meals.length;
+    const partial = calorieCount > 0 && (calorieCount < meals.length || meals.some(meal => meal.draft));
     const calorieLabel = partial ? calorieSum + ' سعرة · سجل جزئي' : calorieSum + ' / ' + fmt(t.cal) + ' سعرة';
     return `<div class="feature-section"><div class="pills">
       ${[['high', 'أعلى كارب'], ['medium', 'متوسط كارب']].map(([id, label]) =>

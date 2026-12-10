@@ -17,6 +17,7 @@ class Clock extends Date {
 
 function makeEnv() {
   const elements = new Map();
+  const ingredientRows = [];
   const el = id => {
     if (!elements.has(id)) elements.set(id, {
       innerHTML: '', textContent: '', value: '', style: {}, dataset: {},
@@ -28,27 +29,28 @@ function makeEnv() {
   const window = { scrollY: 0, matchMedia: () => ({ matches: true }), addEventListener() {}, scrollTo() {} };
   const document = {
     getElementById: el,
-    querySelector() { return { content: '' }; },
+    querySelector(selector) { return selector === '#ingredientForm [name="servings"]' ? el('recipeServings') : { content: '' }; },
+    querySelectorAll(selector) { return selector === '.ingredient-row' ? ingredientRows : []; },
     addEventListener() {},
     body: { style: {} }, documentElement: { dataset: {} }
   };
   const context = vm.createContext({
     window, document, localStorage: storage, navigator: { userAgent: 'test' }, location: { protocol: 'file:' },
-    Date: Clock, confirm: () => true, setTimeout() {}, clearTimeout() {}, setInterval() {},
+    Date: Clock, URL, URLSearchParams, confirm: () => true, setTimeout() {}, clearTimeout() {}, setInterval() {},
     FormData: class { constructor(form) { this.data = form.data; } entries() { return Object.entries(this.data); } },
     FileReader: class { readAsText(file) { this.result = file.text; this.onload(); } }
   });
-  ['routines.js', 'meals.js'].forEach(file => vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context));
+  ['routines.js', 'meals.js', 'meal-tools.js', 'habit-tools.js'].forEach(file => vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context));
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8').replace(
     /init\(\);\s*\}\)\(\);\s*$/,
-    'globalThis.test={getState:()=>state,handleClick,handleSubmit,today,importJSON,workoutHistory,nutrientCoverage,routines,food,weeklySnapshot};init();})();'
+    'globalThis.test={getState:()=>state,handleClick,handleSubmit,today,importJSON,workoutHistory,nutrientCoverage,routines,food,mealTools,habitTools,weeklySnapshot};init();})();'
   );
   vm.runInContext(app, context);
-  return { ...context.test, el };
+  return { ...context.test, el, ingredientRows };
 }
 
 function submit(env, id, fields) {
-  env.handleSubmit({ target: { id, data: fields }, preventDefault() {} });
+  env.handleSubmit({ target: { id, getAttribute: name => name === 'id' ? id : null, data: fields }, preventDefault() {} });
 }
 function click(env, action, fields = {}) {
   const button = { dataset: { action, ...fields } };
@@ -206,3 +208,132 @@ assert.equal(reloaded.getState().habits[env.today()].sleep, 0, 'older stored zer
 assert.equal(reloaded.weeklySnapshot().avgSleep, 3.75);
 
 console.log('PASS: weekly split, short start, movement approval, symptom hold, rescheduling, calendar, flexible meals, grocery, review, optional habits, local persistence, and legacy backups');
+
+
+const personal = makeEnv();
+const personalState = personal.getState;
+const personalDate = personal.today();
+click(personal, 'food-track', { id: 'calories' });
+
+const ingredients = { name: 'أرز', grams: '800', cal: '160', protein: '2', carbs: '', fat: '0' };
+personal.ingredientRows.push({ querySelector: selector => ({ value: ingredients[selector.split('"')[1]] }) });
+const preview = personal.el('ingredientResult');
+click(personal, 'ingredient-calculate');
+assert.equal(preview.hidden, false);
+assert.match(preview.innerHTML, /بروتين ١٦ جم · كارب غير مكتمل · دهون ٠ جم/);
+assert.doesNotMatch(preview.innerHTML, /الحصة/);
+personal.el('recipeServings').value = '4';
+click(personal, 'ingredient-calculate');
+assert.match(preview.innerHTML, /الحصة تقريبًا: ٣٢٠ سعرة · بروتين ٤ جم · كارب غير مكتمل · دهون ٠ جم/);
+ingredients.grams = '';
+click(personal, 'ingredient-calculate');
+assert.equal(preview.hidden, true, 'invalid input hides the previous calculation');
+
+submit(personal, 'mealtool-split', { name0: 'بيض', name1: 'كبسة', name2: 'ساندويتش', name3: 'تمر',
+  share0: '25', share1: '40', share2: '25', share3: '10' });
+assert.equal(personalState().mealTools.split[1].share, 40);
+submit(personal, 'mealtool-split', { share0: '25', share1: '25', share2: '25', share3: '24' });
+assert.equal(personalState().mealTools.split[1].share, 40, 'invalid distribution leaves the old allocation intact');
+click(personal, 'mealtool-split-numbers');
+assert.equal(personalState().mealTools.showSplitNumbers, false);
+
+click(personal, 'open-quick-meal');
+submit(personal, 'mealForm', { date: personalDate, slot: 'غداء', name: 'كبسة', quick: '1' });
+const partial = personalState().meals.at(-1);
+assert.equal(partial.draft, true);
+assert.equal(partial.cal, null);
+click(personal, 'mealtool-mark-day', { date: personalDate });
+assert.equal(personal.mealTools.dailyAverage().length, 0, 'drafts cannot enter the average');
+partial.draft = false;
+partial.cal = ' ';
+click(personal, 'mealtool-mark-day', { date: personalDate });
+assert.equal(personal.mealTools.dailyAverage().length, 0, 'blank legacy calories cannot enter the average');
+partial.draft = true;
+partial.cal = 0;
+assert.match(personal.food.view(), /السعرات المسجّلة<\/span><strong>٠ سعرة · سجل جزئي<\/strong>/);
+click(personal, 'edit-meal', { id: partial.id });
+submit(personal, 'mealForm', { entry: partial.id, date: personalDate, slot: 'غداء', name: 'كبسة', cal: '500' });
+assert.equal(personalState().meals.filter(meal => meal.id === partial.id).length, 1);
+assert.equal(personalState().meals.at(-1).draft, false);
+click(personal, 'mealtool-mark-day', { date: personalDate });
+assert.equal(personal.mealTools.dailyAverage()[0], personalDate);
+submit(personal, 'mealForm', { date: personalDate, slot: 'سناك', name: 'تمر', cal: '140' });
+assert.equal(personal.mealTools.dailyAverage().length, 0, 'changing a confirmed day requires confirming it again');
+
+personal.mealTools.recipeSave({ name: 'قدر رز', servings: 4, components: [
+  { name: 'أرز', grams: 800, cal: 150, protein: 2, carbs: null, fat: null }
+] });
+const recipe = personalState().mealTools.recipes[0];
+submit(personal, 'mealtool-log-recipe', { id: recipe.id, count: '1.5' });
+assert.match(personal.el('modalRoot').innerHTML, /name="cal"[^>]*value="450"/);
+personal.mealTools.recipeSave({ ...recipe, servings: 6 });
+assert.equal(personalState().mealTools.recipes.length, 1);
+assert.equal(makeEnv().getState().mealTools.recipes[0].servings, 6);
+submit(personal, 'mealtool-compare', { name1: 'أ', name2: 'ب', cal1: '500', approx1: 'on', url1: 'javascript:alert(1)',
+  price2: '18', url2: 'https://example.com/menu', priority: 'cal' });
+assert.match(personal.el('modalRoot').innerHTML, /تقديرية/);
+assert.doesNotMatch(personal.el('modalRoot').innerHTML, /javascript:/);
+assert.match(personal.el('modalRoot').innerHTML, /https:\/\/example.com\/menu/);
+submit(personal, 'mealtool-order', { name: 'قهوة', name0: 'عادي', notes0: 'بدون إضافة', name1: 'صغير' });
+click(personal, 'mealtool-log-order', { id: personalState().mealTools.orderPairs[0].id, variant: '0' });
+assert.match(personal.el('modalRoot').innerHTML, /عادي · بدون إضافة/);
+submit(personal, 'mealtool-occasion', { date: personalDate, name: 'عزيمة', hide: 'on', note: 'أجهز قبلها' });
+assert.equal(personal.mealTools.numbersVisible(), false);
+clock += 86400000;
+assert.equal(personal.mealTools.numbersVisible(), true);
+
+submit(personal, 'fitScheduleForm', { day: '0' });
+submit(personal, 'fitApprovalForm', { id: 'glute', confirmed: 'on', note: 'توجيه أول' });
+submit(personal, 'fitApprovalForm', { id: 'curl', confirmed: 'on', note: 'توجيه بديل' });
+submit(personal, 'fitAlternativeForm', { id: 'glute', target: 'hip' });
+assert.equal(personalState().program.alternatives['0:glute'], undefined, 'unapproved alternative is blocked');
+submit(personal, 'fitAlternativeForm', { id: 'glute', target: 'curl' });
+assert.equal(personalState().program.alternatives['0:glute'], 'curl');
+click(personal, 'fit-hint', { id: 'glute' });
+submit(personal, 'fitHintForm', { id: 'glute', note: 'تذكيري المكتوب' });
+assert.equal(makeEnv().getState().program.hints.glute.note, 'تذكيري المكتوب');
+click(personal, 'fit-week', { id: '1' });
+assert.match(personal.el('modalRoot').innerHTML, /الأسبوع التالي/);
+click(personal, 'fit-repeat-stage');
+assert.equal(personalState().program.stageDecision.choice, 'repeat');
+assert.equal(personalState().program.week, 1);
+click(personal, 'fit-quick');
+assert.match(personal.el('app').innerHTML, /كرسي ثابت/);
+submit(personal, 'fitStartForm', { activity: 'moves', 'move-glute': 'on' });
+submit(personal, 'fitBeforeForm', { before: '1' });
+const movementDate = personal.today();
+const initialDeadline = personalState().program.sessions[movementDate].until;
+click(personal, 'fit-check-movement');
+click(personal, 'fit-pause');
+clock += 16000;
+const resumed = makeEnv();
+assert.equal(resumed.getState().program.sessions[movementDate].cursor, 1);
+assert.ok(resumed.getState().program.sessions[movementDate].pausedAt);
+click(resumed, 'fit-resume');
+assert.equal(resumed.getState().program.sessions[movementDate].until, initialDeadline + 16000);
+submit(resumed, 'fitLogForm', { date: movementDate, minutes: '4', effort: '2', after: '1', 'note-glute': 'تحكم أفضل' });
+assert.match(resumed.routines.progress(), /تحكم أفضل/);
+assert.match(resumed.habitTools.progress(), /حركة مكتملة/);
+
+submit(resumed, 'habittool-plan', { trigger: 'إذا رجعت متأخرة', action: 'meal' });
+const plan = resumed.getState().habitTools.plans[0];
+click(resumed, 'habittool-run-plan', { id: plan.id });
+assert.match(resumed.el('modalRoot').innerHTML, /تسجيل وجبة سريع/);
+submit(resumed, 'habittool-shortcut', { action: 'meal' });
+assert.equal(resumed.getState().habitTools.shortcut, 'meal');
+clock += 86400000;
+submit(resumed, 'habittool-barrier', { date: resumed.today(), reason: 'prep' });
+clock += 86400000;
+submit(resumed, 'habittool-barrier', { date: resumed.today(), reason: 'prep' });
+assert.match(resumed.habitTools.progress(), /جهّزيها من الليلة/);
+submit(resumed, 'habittool-experiment', { name: 'أجهز ملابسي' });
+submit(resumed, 'habittool-experiment-log', { date: resumed.today(), result: 'helped' });
+submit(resumed, 'habittool-experiment-review', { result: 'keep' });
+assert.equal(resumed.getState().habitTools.experiments[0].result, null, 'review follows the seven-day window');
+clock += 6 * 86400000;
+submit(resumed, 'habittool-experiment-review', { result: 'keep' });
+const loadedPersonal = makeEnv().getState();
+assert.equal(loadedPersonal.habitTools.experiments[0].result, 'keep');
+assert.equal(Object.values(loadedPersonal.habitTools.experiments[0].logs)[0], 'helped');
+assert.match(resumed.habitTools.progress(), /أجهز ملابسي/);
+console.log('PASS: meal tools, coverage, recipes, comparisons, workout resume and alternatives, hints, stage decisions, shortcuts, coping plans and habit experiments');
