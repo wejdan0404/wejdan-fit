@@ -9,75 +9,31 @@ struct FitStepsApp: App {
 }
 
 private struct FitTabsView: View {
+    @State private var tab: Int = 0
+    @StateObject private var training = FocusTrainingStore()
     var body: some View {
-        TabView {
-            StepsView().tabItem { Label("اليوم", systemImage: "sun.max") }
-            WorkoutLandingView().tabItem { Label("تماريني", systemImage: "figure.strengthtraining.traditional") }
-            NutritionView().tabItem { Label("أكلي", systemImage: "fork.knife") }
-            ProgressViewScreen().tabItem { Label("تقدّمي", systemImage: "chart.xyaxis.line") }
+        TabView(selection: $tab) {
+            StepsView(openTraining: {
+                if training.state.run == nil,
+                   let day = training.state.plan?.day(on: .now, through: training.state.approvedWeek ?? 0),
+                   training.state.steps(for: day, short: true) != nil {
+                    training.start(day, short: true, practice: false, trial: nil)
+                }
+                tab = 1
+            }, openFood: { tab = 2 }).tag(0).tabItem { Label("اليوم", systemImage: "sun.max") }
+            WorkoutLandingView().tag(1).tabItem { Label("تماريني", systemImage: "figure.strengthtraining.traditional") }
+            NutritionView().tag(2).tabItem { Label("أكلي", systemImage: "fork.knife") }
+            ProgressViewScreen().tag(3).tabItem { Label("تقدّمي", systemImage: "chart.xyaxis.line") }
         }
+        .environmentObject(training)
         .tint(.purple)
-    }
-}
-
-private struct WorkoutLandingView: View {
-    private let days = ["Lower A · خلفي", "Upper A · دفع", "Lower B · وظيفة", "Upper B · سحب", "Lower C · خفيف", "Upper C · خفيف", "تعافٍ"]
-    var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    Label("الجدول المرفق مسودة للمراجعة، ولا يحدد أي حركة كمعتمدة سريريًا.", systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
-                    Text("لن أبدأ حصة من مقترحات غير معتمدة أو أخمّن الجرعات. يمكنك مراجعة تقسيم الأسبوع الآن؛ تفاصيل التنفيذ ستظهر بعد تحديد الحركات والجرعات المصرح بها.")
-                        .foregroundStyle(.secondary)
-                }
-                Section("تقسيم الأسبوع") {
-                    ForEach(Array(days.enumerated()), id: \.offset) { index, day in
-                        NavigationLink {
-                            WorkoutDayView(dayNumber: index + 1, title: day)
-                        } label: {
-                            HStack {
-                            Text("اليوم \(index + 1)").foregroundStyle(.secondary)
-                            Spacer()
-                            Text(day).multilineTextAlignment(.trailing)
-                            }
-                        }
-                    }
-                }
-                Section {
-                    Text("لم تُسجّل حصة بعد.")
-                        .foregroundStyle(.secondary)
-                } header: { Text("الجلسة الحالية") }
-            }
-            .navigationTitle("تماريني")
-        }
-    }
-}
-
-private struct WorkoutDayView: View {
-    let dayNumber: Int
-    let title: String
-    var body: some View {
-        List {
-            Section {
-                Text("الخطة المرفقة تسمي حركات اليوم كخيارات للمراجعة. ما فيها اعتماد سريري محدد للحركات أو جرعات معتمدة.")
-                    .foregroundStyle(.secondary)
-                Label("لا توجد حصة قابلة للبدء بعد", systemImage: "pause.circle")
-                    .foregroundStyle(.orange)
-            }
-            Section("قبل إضافة الحركات") {
-                Text("تحتاج القائمة إلى اسم الحركة ووضعيتها وجرعتها كما أقرها المختص. لا تُستخدم اقتراحات المراجعة كجرعة، ولا يُفترض أن مرور أسبوعين يسمح بزيادة الحمل.")
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .navigationTitle("اليوم \(dayNumber) · \(title)")
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
 private struct Habit: Codable, Identifiable, Equatable {
     var id: UUID = UUID()
     var name: String
+    var alternative: String?
     var isActive = true
 }
 
@@ -97,10 +53,11 @@ private final class HabitsStore: ObservableObject {
         if let data = defaults.data(forKey: todayKey), let value = try? JSONDecoder().decode(Set<UUID>.self, from: data) { completed = value }
         else { completed = [] }
     }
-    func add(_ name: String) {
+    func add(_ name: String, alternative: String) {
         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty, !habits.contains(where: { $0.name.localizedCaseInsensitiveCompare(clean) == .orderedSame }) else { return }
-        habits.append(Habit(name: clean)); persistHabits()
+        let plan = alternative.trimmingCharacters(in: .whitespacesAndNewlines)
+        habits.append(Habit(name: clean, alternative: plan.isEmpty ? nil : plan)); persistHabits()
     }
     func toggle(_ habit: Habit) {
         if completed.contains(habit.id) { completed.remove(habit.id) } else { completed.insert(habit.id) }
@@ -129,6 +86,7 @@ private struct DailyHabitSection: View {
     @StateObject private var store = HabitsStore()
     @Environment(\.editMode) private var editMode
     @State private var newName = ""
+    @State private var newAlternative = ""
     @State private var adding = false
     var body: some View {
         Section {
@@ -143,6 +101,9 @@ private struct DailyHabitSection: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityValue(store.completed.contains(habit.id) ? "مكتملة اليوم" : "غير مكتملة اليوم")
+                    if let alternative = habit.alternative, !alternative.isEmpty {
+                        Text("خطتي البديلة: " + alternative).font(.caption).foregroundStyle(.secondary)
+                    }
                 }
                 .onMove(perform: store.move)
                 .onDelete(perform: store.deactivate)
@@ -164,10 +125,11 @@ private struct DailyHabitSection: View {
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name.NSSystemTimeZoneDidChange)) { _ in store.load() }
         .alert("إضافة عادة", isPresented: $adding) {
             TextField("اسم العادة", text: $newName)
-            Button("إلغاء", role: .cancel) { newName = "" }
-            Button("إضافة") { store.add(newName); newName = "" }
+            TextField("خطتي البديلة (اختياري)", text: $newAlternative)
+            Button("إلغاء", role: .cancel) { newName = ""; newAlternative = "" }
+            Button("إضافة") { store.add(newName, alternative: newAlternative); newName = ""; newAlternative = "" }
         } message: {
-            Text("تظهر العادات التي تختارينها هنا فقط. إزالة العادة تخفيها ولا تمسح سجلها.")
+            Text("الخطة البديلة مثالها: إذا ضاق وقتي، أكتفي بخطوة صغيرة. إيقاف العادة ما يمسح سجلها.")
         }
     }
 }
@@ -179,6 +141,8 @@ private struct MealEntry: Codable, Identifiable, Equatable {
     var meal: MealKind
     var snackSlot: Int = 1
     var createdAt: Date = .now
+    var labelText: String?
+    var barcode: String?
 }
 
 private enum MealKind: String, Codable, CaseIterable, Identifiable {
@@ -197,12 +161,17 @@ private enum MealKind: String, Codable, CaseIterable, Identifiable {
 @MainActor
 private final class MealLog: ObservableObject {
     @Published private(set) var entries: [MealEntry] = []
+    @Published private(set) var saved: [MealEntry] = []
+    private let savedKey = "fit.meals.templates.v1"
     private let defaults = UserDefaults.standard
     private var key: String {
         let parts = Calendar.current.dateComponents([.year, .month, .day], from: .now)
         return "fit.meals.local.\(parts.year ?? 0)-\(parts.month ?? 0)-\(parts.day ?? 0)"
     }
     func load() {
+        if let data = defaults.data(forKey: savedKey), let decoded = try? JSONDecoder().decode([MealEntry].self, from: data) {
+            saved = decoded
+        }
         guard let data = defaults.data(forKey: key), let decoded = try? JSONDecoder().decode([MealEntry].self, from: data) else {
             entries = []; return
         }
@@ -212,6 +181,15 @@ private final class MealLog: ObservableObject {
         if let index = entries.firstIndex(where: { $0.id == entry.id }) { entries[index] = entry }
         else { entries.append(entry) }
         persist()
+    }
+    func saveTemplate(_ entry: MealEntry) {
+        if let index = saved.firstIndex(where: { $0.id == entry.id }) { saved[index] = entry }
+        else { saved.append(entry) }
+        if let data = try? JSONEncoder().encode(saved) { defaults.set(data, forKey: savedKey) }
+    }
+    func deleteTemplate(_ entry: MealEntry) {
+        saved.removeAll { $0.id == entry.id }
+        if let data = try? JSONEncoder().encode(saved) { defaults.set(data, forKey: savedKey) }
     }
     func delete(_ entry: MealEntry) { entries.removeAll { $0.id == entry.id }; persist() }
     private func persist() {
@@ -227,9 +205,15 @@ private struct NutritionView: View {
     @AppStorage("fit.snackCount") private var snackCount = 1
     @AppStorage("fit.waterGoalML") private var waterGoalML = 0
     @State private var editing: MealEntry?
+    @State private var addingTemplate: MealEntry?
     @State private var addingMeal: MealKind?
     @State private var selectedSnackSlot = 1
     @State private var showingGoal = false
+    @State private var showingMealPlan = false
+    @AppStorage("fit.mealPlan.v1") private var mealPlanData = Data()
+    private var mealPlan: [MealKind: MealPreference] {
+        (try? JSONDecoder().decode([MealKind: MealPreference].self, from: mealPlanData)) ?? [:]
+    }
     @State private var showingWaterGoal = false
     @State private var showingWaterAmount = false
     private var goal: Int? { storedGoal > 0 ? storedGoal : nil }
@@ -261,6 +245,23 @@ private struct NutritionView: View {
                 }
                 Section("تنظيم اليوم") {
                     Stepper("عدد السناكات: \(snackCount)", value: $snackCount, in: 0...6)
+                    Button("أوقات ونطاقات الوجبات") { showingMealPlan = true }
+                    Text("أوقات تختارينها حسب يومك. ما فيه فاصل مفروض بين الوجبات.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                if !log.saved.isEmpty {
+                    Section("وجباتي المحفوظة") {
+                        ForEach(log.saved) { template in
+                            Button {
+                                var copy = template; copy.id = UUID(); copy.createdAt = .now
+                                if copy.meal == .snack && copy.snackSlot > max(1, snackCount) { copy.snackSlot = 1 }
+                                addingTemplate = copy
+                            } label: { Label(template.name, systemImage: "bookmark") }
+                        }.onDelete { offsets in
+                            let selected = offsets.map { log.saved[$0] }
+                            selected.forEach(log.deleteTemplate)
+                        }
+                    }
                 }
                 Section("الماء") {
                     LabeledContent("المسجّل من فيت", value: water.entries.isEmpty ? "ما سجّلتِ" : "\(water.total.formatted()) مل")
@@ -296,8 +297,9 @@ private struct NutritionView: View {
                 ForEach([MealKind.breakfast, .lunch, .dinner]) { kind in
                     mealSection(kind: kind, title: kind.title, snackSlot: nil)
                 }
-                if snackCount > 0 {
-                    ForEach(1...snackCount, id: \.self) { slot in
+                let visibleSnacks = max(snackCount, log.entries.filter { $0.meal == .snack }.map(\.snackSlot).max() ?? 0)
+                if visibleSnacks > 0 {
+                    ForEach(1...visibleSnacks, id: \.self) { slot in
                         mealSection(kind: .snack, title: "سناك \(slot)", snackSlot: slot)
                     }
                 }
@@ -310,10 +312,18 @@ private struct NutritionView: View {
             .onReceive(NotificationCenter.default.publisher(for: Notification.Name.NSSystemTimeZoneDidChange)) { _ in log.load() }
             .onReceive(NotificationCenter.default.publisher(for: Notification.Name.NSSystemTimeZoneDidChange)) { _ in water.load() }
             .sheet(item: $editing) { item in
-                MealEditor(entry: item) { log.save($0) }
+                MealEditor(entry: item, onSave: { log.save($0) }, saveTemplate: log.saveTemplate)
+            }
+            .sheet(item: $addingTemplate) { copy in
+                MealEditor(entry: copy, isNew: true, onSave: { log.save($0) })
             }
             .sheet(item: $addingMeal) { kind in
-                MealEditor(entry: MealEntry(name: "", calories: 0, meal: kind, snackSlot: selectedSnackSlot), isNew: true) { log.save($0) }
+                MealEditor(entry: MealEntry(name: "", calories: 0, meal: kind, snackSlot: selectedSnackSlot), isNew: true, onSave: { log.save($0) }, saveTemplate: log.saveTemplate)
+            }
+            .sheet(isPresented: $showingMealPlan) {
+                MealPlanEditor(plan: mealPlan) {
+                    if let data = try? JSONEncoder().encode($0) { mealPlanData = data }
+                }
             }
             .sheet(isPresented: $showingGoal) {
                 GoalEditor(goal: storedGoal) { storedGoal = $0 }
@@ -329,6 +339,12 @@ private struct NutritionView: View {
 
     @ViewBuilder private func mealSection(kind: MealKind, title: String, snackSlot: Int?) -> some View {
         Section {
+            if let preference = mealPlan[kind] {
+                if let low = preference.minimum, let high = preference.maximum {
+                    LabeledContent("نطاقك التقديري", value: "\(low.formatted())–\(high.formatted()) سعرة")
+                }
+                if !preference.time.isEmpty { LabeledContent("وقتك المقترح", value: preference.time) }
+            }
             let meals = log.entries.filter { $0.meal == kind && (snackSlot == nil || $0.snackSlot == snackSlot) }
             if meals.isEmpty {
                 Text("ما سجّلتِ \(title.lowercased()) بعد.").font(.footnote).foregroundStyle(.secondary)
@@ -345,7 +361,7 @@ private struct NutritionView: View {
                 }
             }
             Button("إضافة \(title)", systemImage: "plus") {
-                addingMeal = kind; selectedSnackSlot = snackSlot ?? 1
+                selectedSnackSlot = snackSlot ?? 1; addingMeal = kind
             }
         } header: { Text(title) }
     }
@@ -356,26 +372,45 @@ private struct MealEditor: View {
     @State var entry: MealEntry
     var isNew = false
     let onSave: (MealEntry) -> Void
+    let saveTemplate: ((MealEntry) -> Void)?
+    @State private var keepTemplate = false
     @State private var caloriesText: String
-    init(entry: MealEntry, isNew: Bool = false, onSave: @escaping (MealEntry) -> Void) {
-        _entry = State(initialValue: entry); _caloriesText = State(initialValue: isNew ? "" : String(entry.calories))
-        self.isNew = isNew; self.onSave = onSave
+    @State private var showsScan = false
+    init(entry: MealEntry, isNew: Bool = false, onSave: @escaping (MealEntry) -> Void, saveTemplate: ((MealEntry) -> Void)? = nil) {
+        _entry = State(initialValue: entry); _caloriesText = State(initialValue: isNew && entry.name.isEmpty ? "" : String(entry.calories))
+        self.isNew = isNew; self.onSave = onSave; self.saveTemplate = saveTemplate
     }
     private var calories: Int? {
         let normalized = caloriesText.map { character in
             if let value = character.wholeNumberValue, (0...9).contains(value) { return String(value) }
             return String(character)
         }.joined()
-        return Int(normalized).flatMap { $0 >= 0 ? $0 : nil }
+        return Int(normalized).flatMap { $0 >= 0 && $0 <= 100_000 ? $0 : nil }
     }
     var body: some View {
         NavigationStack {
             Form {
+                if isNew {
+                    Button("قراءة صورة الملصق أو الباركود", systemImage: "barcode.viewfinder") { showsScan = true }
+                }
                 TextField("اسم الوجبة أو العنصر", text: $entry.name)
                 TextField("السعرات المسجّلة (يمكن ٠)", text: $caloriesText).keyboardType(.numberPad)
                 Picker("الوجبة", selection: $entry.meal) { ForEach(MealKind.allCases) { Text($0.title).tag($0) } }
+                if let label = entry.labelText {
+                    TextField("نص الملصق أو المكونات", text: Binding(get: { entry.labelText ?? label }, set: { entry.labelText = $0 }), axis: .vertical)
+                        .lineLimit(2...5)
+                }
+                if let barcode = entry.barcode { LabeledContent("الباركود", value: barcode) }
+                if saveTemplate != nil { Toggle("احتفظي بها في وجباتي المحفوظة", isOn: $keepTemplate) }
                 Text("أدخلي القيمة من ملصق المنتج أو مصدرك. لا يحفظ السجل إلا بعد ضغط حفظ.")
                     .font(.footnote).foregroundStyle(.secondary)
+            }
+            .sheet(isPresented: $showsScan) {
+                FoodLabelScan { name, suggestion, labelText, barcode in
+                    if !name.isEmpty { entry.name = name }
+                    if let suggestion { caloriesText = String(suggestion) }
+                    entry.labelText = labelText; entry.barcode = barcode
+                }
             }
             .navigationTitle(isNew ? "إضافة سجل" : "تعديل السجل")
             .toolbar {
@@ -384,7 +419,10 @@ private struct MealEditor: View {
                     Button("حفظ") {
                         guard let calories else { return }
                         entry.name = entry.name.trimmingCharacters(in: .whitespacesAndNewlines)
-                        entry.calories = calories; onSave(entry); dismiss()
+                        entry.calories = calories
+                        onSave(entry)
+                        if keepTemplate { saveTemplate?(entry) }
+                        dismiss()
                     }.disabled(entry.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || calories == nil)
                 }
             }
@@ -601,6 +639,7 @@ private struct ProgressViewScreen: View {
                         }
                     }
                 }
+                WeeklyHealthSection()
                 Section("مصادر البيانات") {
                     Label("HealthKit: قراءة «صحتي» بإذن مستقل", systemImage: "heart.text.square")
                     Label("الأكل: إدخالات يدوية في فيت", systemImage: "fork.knife")
@@ -720,18 +759,28 @@ final class StepsModel: ObservableObject {
 }
 
 struct StepsView: View {
+    var openTraining: () -> Void = {}
+    var openFood: () -> Void = {}
+    @EnvironmentObject private var training: FocusTrainingStore
     @StateObject private var model = StepsModel()
+
+    private var trainingTitle: String {
+        if training.state.run != nil { return "كمّلي تمرينك" }
+        if let day = training.state.plan?.day(on: .now, through: training.state.approvedWeek ?? 0),
+           training.state.steps(for: day, short: true) != nil { return "ابدئي بخمس دقائق" }
+        return "افتحي تماريني"
+    }
 
     var body: some View {
         NavigationStack {
             List {
                 Section("تمرينك التالي") {
-                    Text("اختاري حصة من جدولك. الحركات لا تبدأ حتى توثيق اعتمادها وجرعتها.")
+                    Text("افتحي حصة اليوم أو كمّلي من المكان اللي وقفتي فيه.")
                         .font(.footnote).foregroundStyle(.secondary)
-                    NavigationLink("افتح تماريني") { WorkoutLandingView() }
+                    Button(trainingTitle, action: openTraining).buttonStyle(.borderedProminent)
                 }
                 Section("أكلك اليوم") {
-                    NavigationLink("سجّلي وجبة أو راجعي المتبقي") { NutritionView() }
+                    Button("سجّلي وجبة أو راجعي المتبقي", action: openFood)
                 }
                 DailyHabitSection()
                 Section("بيانات صحتي") {
@@ -1186,4 +1235,68 @@ private struct DailyHealthTotal {
         "ActiveEnergyBurned": .init(title: "السعرات النشطة اليوم", unit: .kilocalorie(), suffix: "سعرة"),
         "AppleExerciseTime": .init(title: "دقائق التمرين اليوم", unit: .minute(), suffix: "د")
     ]
+}
+
+private struct MealPlanEditor: View {
+    struct Fields {
+        var min = ""
+        var max = ""
+        var time = ""
+        init(preference: MealPreference?) {
+            if let minimum = preference?.minimum { min = String(minimum) }
+            if let maximum = preference?.maximum { max = String(maximum) }
+            time = preference?.time ?? ""
+        }
+        private func value(_ text: String) -> Int? {
+            Int(text.compactMap { $0.wholeNumberValue.map(String.init) }.joined())
+        }
+        var valid: Bool {
+            if min.isEmpty && max.isEmpty { return true }
+            guard min.allSatisfy({ $0.isNumber }), max.allSatisfy({ $0.isNumber }),
+                  let low = value(min), let high = value(max) else { return false }
+            return 0 <= low && low <= high && high <= 100_000
+        }
+        var preference: MealPreference {
+            .init(minimum: value(min), maximum: value(max), time: time.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+    }
+    @Environment(\.dismiss) private var dismiss
+    @State private var fields: [MealKind: Fields]
+    let save: ([MealKind: MealPreference]) -> Void
+    init(plan: [MealKind: MealPreference], save: @escaping ([MealKind: MealPreference]) -> Void) {
+        _fields = State(initialValue: Dictionary(uniqueKeysWithValues: MealKind.allCases.map { ($0, Fields(preference: plan[$0])) }))
+        self.save = save
+    }
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text("اختاري وقت ونطاق كل وجبة بنفسك، أو اتركيها فاضية. نطاق السناك لكل سناك، مو مجموعها.")
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(MealKind.allCases) { kind in
+                    Section(kind.title) {
+                        TextField("الوقت، مثل ١ ظهرًا", text: field(kind, \.time))
+                        TextField("أقل سعرات", text: field(kind, \.min)).keyboardType(.numberPad)
+                        TextField("أعلى سعرات", text: field(kind, \.max)).keyboardType(.numberPad)
+                        if fields[kind]?.valid == false {
+                            Text("اكتبي رقمين، وخلي الأعلى يساوي الأقل أو يزيد عنه.").foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            .navigationTitle("خطتي للوجبات")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("إلغاء") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("حفظ") { save(fields.mapValues(\.preference)); dismiss() }
+                        .disabled(!fields.values.allSatisfy(\.valid))
+                }
+            }
+        }
+    }
+    private func field(_ kind: MealKind, _ path: WritableKeyPath<Fields, String>) -> Binding<String> {
+        Binding(get: { fields[kind]?[keyPath: path] ?? "" },
+                set: { fields[kind, default: .init(preference: nil)][keyPath: path] = $0 })
+    }
 }

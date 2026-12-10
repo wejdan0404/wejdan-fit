@@ -22,3 +22,17 @@ For this review, Xcode 16.2 built the app for the iPhone 16 Pro simulator with c
 4. Use Clear reading to remove in-memory daily values. Revoke system permission in Health separately, then verify readings do not appear on reload when there are no visible samples. Confirm no web calls or writes to Health. Also verify a date boundary and that a late read cannot repopulate the UI after clearing it.
 
 No health records, account details, or logs are committed or sent over the network. There is no analytics, upload, token storage, background read, write request, or PWA data sharing.
+
+## Native focus milestone (0.3.2 / 8)
+- In «تماريني», «جرّبي واجهة التمرين» is a synthetic button-flow only. It never appears in fitness history.
+- Real training requires a reviewed plan imported from Files as JSON. See [the schema](docs/focus-plan.md). No private workbook, inferred dosing, exercise clips, or health data is bundled. No automatic increase occurs by date alone.
+- From Today, a single button opens the short session if one fits, or returns to the current session. The full session keeps all five exercises and both preparation/cooldown stages. Pausing persists the step and rest timer; completing an entire session records it locally once.
+- Food label image recognition is local. An optional user-initiated barcode lookup sends the code to [Open Food Facts](https://openfoodfacts.github.io/openfoodfacts-server/api/ref-v2/) and does not save a meal until the user taps Save in the editor. Missing nutrition values remain missing; amounts taken from image text must be checked and entered.
+- HealthKit stays read-only. Weekly charts and manual entries are separate. No permissions or bundle ID changed.
+
+Run platform-independent checks with:
+```sh
+swiftc -o /tmp/fit-milestone ios/FitSteps/FocusTraining.swift ios/FitSteps/BarcodeCatalog.swift ios/tests/FocusMilestoneTests.swift
+/tmp/fit-milestone
+node tests/regression.js
+```
