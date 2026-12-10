@@ -2,11 +2,11 @@
 
 This isolated SwiftUI app keeps the bundle ID `com.wejdan.fit.healthpreview` and the existing read-only HealthKit integration. It is independent of the GitHub Pages PWA and does not import its history.
 
-Build 0.3.0 (6) adds Arabic Today / Workouts / Food / Progress tabs, on-device meal logging and a personal calorie goal, and user-created habits with local completion state. Food records are stored separately from HealthKit dietary readings. Habit choices and meal entries stay in this app's local storage; none of the supplied spreadsheets or personal health records are bundled or uploaded.
+Build 0.3.1 (7) adds Arabic Today / Workouts / Food / Progress tabs, on-device meal logging and a personal calorie goal, a manual hydration log with an optional personal goal, an activity log with a seven-day review, and user-created habits with local completion state. Food and hydration entries are stored separately from HealthKit readings. Habit choices, meal entries, water, and activity stay in this app's local storage; none of the supplied spreadsheets or personal health records are bundled or uploaded.
 
 The supplied six-month plan and weekly workout table are marked as drafts for review. Their movement entries are options, not clinically approved prescriptions, and no movement is explicitly approved in the files. The workout tab therefore exposes the weekly split and blocks starting a session until movement names and doses are explicitly cleared by the user's clinician. Do not treat this gate as a completed workout feature.
 
-The app does not yet provide the requested exercise-session flow, workout resume/rest timer, meal distribution ranges or templates, barcode/label scanner, custom summary-card ordering, cycle calendar, or weekly analytics. The web app and `main` are unchanged.
+The app does not yet provide the requested exercise-session flow, workout resume/rest timer, meal distribution ranges or templates, barcode/label scanner, custom summary-card ordering, cycle calendar, or weekly workout and HealthKit analytics. The seven-day activity review summarizes manually logged exercise only. The web app and `main` are unchanged.
 
 ## Install for the device test
 
