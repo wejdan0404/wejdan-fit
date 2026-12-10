@@ -8,7 +8,8 @@ const { createMeals, restoreFood, defaults: foodDefaults, isRecordedNutrient } =
 const { createMealTools, restoreMealTools, photo: safePhoto } = window.FitMealTools;
 const { createHabitsTools, restoreHabitsTools } = window.FitHabitsTools;
 const { createDemoActivityProvider, labels: activityStatusLabels } = window.FitActivity;
-const KEY='fit-feature-review-20261209';
+const shell = window.FitShell || { native: false, text: () => undefined, init: () => {} };
+const KEY=shell.native ? 'fit-iphone-web-workspace-v1' : 'fit-feature-review-20261209';
 const BASE={version:1,settings:{startDate:'2026-11-23',startWeight:0,targetWeight:0,height:0,age:0,setupComplete:false,activity:'قليل جدًا',goalHigh:1650,goalMedium:1500,protein:100,carbHigh:200,carbMedium:140,fatHigh:50,fatMedium:60,trainingSets:1,theme:'light'},weights:[],meals:[],habits:{},workouts:{},foodModes:{},feelings:{},program:programDefaults(),foodPlan:foodDefaults()};
 const deep=x=>JSON.parse(JSON.stringify(x));
 function migrate(raw) {
@@ -49,7 +50,7 @@ state=parseSaved();
 const prettyDate=(d)=>new Date(d+'T12:00:00').toLocaleDateString('ar-SA',{weekday:'long',day:'numeric',month:'long'});
 function dayOffset(s,days){const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+days);return iso(d)}
 function updateSaveIndicator(success=true){const el=document.getElementById('saveIndicator');if(!el)return;el.classList.toggle('is-saved',success);el.classList.toggle('is-error',!success);el.textContent=success?'✓ محفوظ على هذا الجهاز':'تعذّر الحفظ المحلي'}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(state));updateSaveIndicator(true);return true}catch(e){updateSaveIndicator(false);toast('تعذر الحفظ في هذا المتصفح. جرّبي Safari/Chrome العادي وتحققي من مساحة التخزين.');return false}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state));updateSaveIndicator(true);return true}catch(e){updateSaveIndicator(false);toast(shell.native ? 'تعذر الحفظ على الآيفون. تحققي من مساحة التخزين قبل إغلاق الواجهة.' : 'تعذر الحفظ في هذا المتصفح. جرّبي Safari/Chrome العادي وتحققي من مساحة التخزين.');return false}}
 function foodType(d=today()){if(state.foodModes[d])return state.foodModes[d];const day=new Date(d+'T12:00:00').getDay();return [1,4,6].includes(day)?'high':'medium'}
 function targets(d=today()){const high=foodType(d)==='high';return {type:high?'أعلى كارب':'متوسط كارب',cal:high?n(state.settings.goalHigh):n(state.settings.goalMedium),p:n(state.settings.protein),c:high?n(state.settings.carbHigh):n(state.settings.carbMedium),f:high?n(state.settings.fatHigh):n(state.settings.fatMedium)}}
 function todayMeals(d=today()){return state.meals.filter(x=>x.date===d)}
@@ -75,7 +76,7 @@ function activeWeekDays(){const days=activityDates();return Array.from({length:7
 function toast(message){const el=document.getElementById('toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3300)}
 function confetti(){if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;const box=document.getElementById('celebration');box.innerHTML='';for(let i=0;i<30;i++){const p=document.createElement('i');p.className='petal';p.style.left=(Math.random()*100)+'%';p.style.animationDelay=(Math.random()*.8)+'s';p.style.background=['#6172B5','#9BC4EE','#BEDAF7','#207F4D'][i%4];box.append(p)}setTimeout(()=>box.innerHTML='',3400)}
 function pageHeader(title,subtitle,eyebrow='WEJDAN FIT'){return `<section class="page-header"><div><div class="eyebrow">${esc(eyebrow)}</div><h1>${esc(title)}</h1><p>${esc(subtitle)}</p></div><div class="date-pill">${esc(prettyDate(today()))}</div></section>`}
-function navRender(){const side=document.getElementById('sideNav'),bottom=document.getElementById('bottomNav');side.innerHTML=NAV.map(([id,label,icon])=>`<button class="nav-link ${view===id?'active':''}" data-view="${id}" ${view===id?'aria-current="page"':''}>${I(icon)}${label}</button>`).join('');bottom.innerHTML=NAV.map(([id,label,icon])=>`<button class="bottom-link ${view===id?'active':''}" data-view="${id}" ${view===id?'aria-current="page"':''}>${I(icon)}<span>${label}</span></button>`).join('')}
+function navRender(){const side=document.getElementById('sideNav'),bottom=document.getElementById('bottomNav');side.innerHTML=NAV.map(([id,label,icon])=>`<button class="nav-link ${view===id?'active':''}" data-view="${id}" ${view===id?'aria-current="page"':''}>${I(icon)}${shell.text(id) || label}</button>`).join('');bottom.innerHTML=NAV.map(([id,label,icon])=>`<button class="bottom-link ${view===id?'active':''}" data-view="${id}" ${view===id?'aria-current="page"':''}>${I(icon)}<span>${shell.text(id) || label}</span></button>`).join('')}
 function render(restore=false){const sc=window.scrollY;document.documentElement.dataset.theme=state.settings.theme==='dark'?'dark':'light';navRender();document.getElementById('themeSwitch').innerHTML=I(state.settings.theme==='dark'?'sun':'moon');document.querySelector('meta[name="theme-color"]').content=state.settings.theme==='dark'?'#0E121C':'#6172B5';const root=document.getElementById('app');root.innerHTML=({home:homeView,workout:routines.workoutView,food:food.view,progress:progressView,more:moreView}[view]||homeView)();routines.tick();if(restore)window.scrollTo(0,sc)}
 function navigate(to){if(!NAV.some(x=>x[0]===to))return;view=to;closeModal();render();window.scrollTo({top:0,behavior:'smooth'});document.getElementById('app')?.focus({preventScroll:true})}
 const featureContext = {
@@ -97,7 +98,7 @@ function homeView() {
       <section class="card"><div class="card-header"><div><h2>أكلك اليوم</h2>
         <span class="card-sub">${meals ? fmt(meals) + ' وجبة أو سناك مسجّل' : 'سجّلي وجبة من أكلك المعتاد'}</span></div></div>
         <button class="btn secondary" data-view="food">افتحي أكلي</button></section>
-      ${activityTodayCard()}
+      ${shell.native ? appleHealthNote() : activityTodayCard()}
       <section class="card"><div class="card-header"><div><h2>حركة ونوم وعادات</h2>
         <span class="card-sub">${fmt(activeWeekDays())} أيام متابعة خلال آخر ٧ أيام</span></div></div>
         ${habits.walk ? `<p>${fmt(habits.walk)} دقيقة مشي مسجّلة اليوم</p>` : ''}
@@ -109,6 +110,10 @@ function activityTime(value) {
   if (!value) return 'لا توجد قراءة محفوظة';
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? 'وقت القراءة غير معروف' : date.toLocaleString('ar-SA', { dateStyle: 'medium', timeStyle: 'short' });
+}
+function appleHealthNote() {
+  const language = document.documentElement.lang;
+  return `<section class="card" lang="${language}" dir="auto" data-shell-language><h2 data-shell-text="health">${shell.text('health')}</h2><p data-shell-text="${shell.native ? 'healthOnIOS' : 'healthOnWeb'}">${shell.text(shell.native ? 'healthOnIOS' : 'healthOnWeb')}</p></section>`;
 }
 function activityTodayCard() {
   const snapshot = activityProvider.readOverview(today());
@@ -154,6 +159,7 @@ ${food.review()}
 <section class="card" style="margin-top:19px"><div class="card-header"><h2>سجل جلسات A وB السابقة</h2><span class="tag outline">آخر 12 جلسة</span></div>${workoutHistory()}</section>
 <section class="card" style="margin-top:19px"><div class="card-header"><h2>سجل الميزان</h2><span class="tag outline">اختياري تمامًا</span></div>${weights.length?`<div class="table-wrap"><table class="data-table"><thead><tr><th>التاريخ</th><th>الوزن</th><th>التحكم</th></tr></thead><tbody>${weights.slice().reverse().map(x=>`<tr><td>${esc(x.date)}</td><td><span class="num">${fmt(x.kg,1)}</span> كجم</td><td><button class="btn-plain" data-action="delete-weight" data-date="${esc(x.date)}">حذف</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">لا توجد قياسات وزن مسجّلة بعد.</div>'}</section>`}
 function activityWeekCard() {
+  if (shell.native) return appleHealthNote();
   const snapshot = activityProvider.readOverview(today());
   const rows = snapshot.week;
   if (!rows.some(row => row.count !== null)) return `<section class="card activity-week" id="activity-week"><div class="card-header"><h2>خطوات آخر ٧ أيام</h2><span class="demo-chip">بيانات تجريبية</span></div><p class="empty">لا بيانات</p><p class="subtle">${esc(snapshot.statusLabel)}</p></section>`;
@@ -183,10 +189,11 @@ function moreView() {
   const fields = [['startWeight','الوزن المرجعي (كجم)',25,350],['targetWeight','وزن الهدف (كجم)',25,350],
     ['height','الطول (سم)',100,230],['age','العمر (سنة)',18,100]];
   return `${pageHeader('المزيد', 'تفضيلاتك وحفظ بياناتك.')}
+    <p class="subtle" lang="${document.documentElement.lang}" dir="auto" data-shell-language data-shell-text="partial">${shell.text('partial') || ''}</p>
     ${routines.preferences()}
     ${habitTools.settings()}
     <div class="grid two feature-grid feature-section">
-      <section class="card activity-settings" aria-labelledby="activitySettingsTitle"><div class="card-header"><h2 id="activitySettingsTitle">الأجهزة والربط</h2><span class="demo-chip">بيانات تجريبية</span></div>
+      ${shell.native ? appleHealthNote() : `<section class="card activity-settings" aria-labelledby="activitySettingsTitle"><div class="card-header"><h2 id="activitySettingsTitle">الأجهزة والربط</h2><span class="demo-chip">بيانات تجريبية</span></div>
         <p>هذا عرض توضيحي فقط؛ لا يربط الهاتف أو الساعة ولا يطلب إذنًا حقيقيًا.</p>
         <dl class="activity-details"><div><dt>المصدر المختار</dt><dd>${esc(activityState.source)}</dd></div><div><dt>الإذن المقصود</dt><dd>قراءة الخطوات فقط</dd></div><div><dt>طريقة الفصل</dt><dd>إزالة إذن الخطوات من إعدادات المصدر. لا يوجد حساب مربوط في العرض التجريبي.</dd></div><div><dt>الحالة</dt><dd>${esc(activityState.statusLabel)}</dd></div><div><dt>آخر قراءة محفوظة في الجلسة</dt><dd>${lastActivityRead ? `${fmt(lastActivityRead.count)} خطوة · ${esc(activityTime(lastActivityRead.readAt))}` : 'لا توجد قراءة محفوظة'}</dd></div></dl>
         <p class="subtle">عند انقطاع الاتصال نعرض آخر قراءة ووقتها إن توفرت، ولا نصفها بأنها حديثة.</p>
@@ -194,7 +201,7 @@ function moreView() {
         <form id="activitySettingsForm" class="feature-form"><label class="field" for="stepsGoal">هدف الخطوات (اختياري)<input id="stepsGoal" name="stepsGoal" type="number" min="1" max="100000" step="1" value="${esc(s.stepsGoal || '')}" placeholder="اتركيه فارغًا بلا هدف"></label><button type="submit" class="btn secondary small">حفظ الهدف</button></form>
         <div class="actions-row"><button type="button" class="btn outline small" data-action="activity-sync">إعادة قراءة المثال</button><button type="button" class="btn outline small" data-action="activity-disconnect">فصل العرض التجريبي</button></div>
         <p><a href="https://developer.huawei.com/consumer/en/doc/hmscore-guides/application_description-0000001418052318/" target="_blank" rel="noopener noreferrer">متطلبات Huawei Health Service Kit الرسمية</a></p>
-      </section>
+      </section>`}
       <section class="card"><h2>ملفك وهدفك</h2><form class="feature-form" id="settingsForm">
         <div class="form-grid">${fields.map(([key, label, min, max]) => `<label class="field">${label}
           <input type="number" name="${key}" min="${min}" max="${max}" step="${key.endsWith('Weight') ? '.1' : '1'}" value="${esc(s[key] || '')}"></label>`).join('')}</div>
@@ -671,6 +678,6 @@ function handleChange(e) {
   if (e.target.id === 'mealPhoto') loadMealPhoto(e.target);
   else if (e.target.id === 'activityDemoStatus') { activityProvider.setStatus(e.target.value); render(true); }
 }
-function init(){window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstallPrompt=e});document.getElementById('installHelpBtn')?.addEventListener('click',installHelp);document.getElementById('themeSwitch').addEventListener('click',()=>{state.settings.theme=state.settings.theme==='dark'?'light':'dark';save();render(true)});document.addEventListener('click',handleClick);document.addEventListener('submit',handleSubmit);document.addEventListener('change',handleChange);setInterval(routines.tick, 1000);document.addEventListener('keydown',e=>{const modal=document.querySelector('#modalRoot .modal');if(e.key==='Escape'&&modal&&state.settings.setupComplete){closeModal();return}if(e.key==='Tab'&&modal){const focusables=Array.from(modal.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled])')).filter(x=>x.getClientRects().length);if(!focusables.length)return;const first=focusables[0],last=focusables[focusables.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}});render();save();if(!state.settings.setupComplete)onboard();else habitTools.consumeShortcut();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});}
+function init(){shell.init(navRender);window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstallPrompt=e});document.getElementById('installHelpBtn')?.addEventListener('click',installHelp);document.getElementById('themeSwitch').addEventListener('click',()=>{state.settings.theme=state.settings.theme==='dark'?'light':'dark';save();render(true)});document.addEventListener('click',handleClick);document.addEventListener('submit',handleSubmit);document.addEventListener('change',handleChange);setInterval(routines.tick, 1000);document.addEventListener('keydown',e=>{const modal=document.querySelector('#modalRoot .modal');if(e.key==='Escape'&&modal&&state.settings.setupComplete){closeModal();return}if(e.key==='Tab'&&modal){const focusables=Array.from(modal.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled])')).filter(x=>x.getClientRects().length);if(!focusables.length)return;const first=focusables[0],last=focusables[focusables.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}});render();save();if(!state.settings.setupComplete)onboard();else habitTools.consumeShortcut();if(!shell.native && 'serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});}
 init();
 })();

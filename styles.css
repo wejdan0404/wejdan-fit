@@ -126,3 +126,22 @@
   text-align: center;
   font-size: .875rem;
 }
+
+/* Keep the shared app responsive, not inside a simulated phone frame. */
+.shell-language{inline-size:auto;min-inline-size:44px;padding-inline:8px;font-weight:800}
+.nav-link{text-align:start}
+.sidebar{border-left:0;border-inline-end:1px solid var(--stroke)}
+.main-content{min-inline-size:0;overflow-wrap:anywhere}
+:root[data-fit-host="ios"] #installHelpBtn,:root[data-fit-host="ios"] [data-action="install-help"]{display:none}
+:root[data-fit-host="ios"] .app-shell{min-block-size:100dvh}
+@media(max-width:760px){
+  .header-actions{gap:5px;min-inline-size:0}
+  .topbar-inner{padding-inline:clamp(9px,3.5vw,18px);gap:6px}
+  .brand{gap:7px;min-inline-size:0}
+  .brand strong{white-space:nowrap}
+  .brand small{overflow-wrap:anywhere}
+  .bottom-link{min-height:48px;min-inline-size:0;text-align:center;padding-inline:2px}
+  .bottom-nav{padding-bottom:env(safe-area-inset-bottom,0px)}
+  .main-content{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}
+}
+@media(max-width:430px){.header-actions .header-avatar,.header-actions .save-indicator{display:none}.header-actions .save-indicator.is-error{display:block;max-width:55px;white-space:normal}}

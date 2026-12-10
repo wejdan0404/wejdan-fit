@@ -36,3 +36,15 @@ swiftc -o /tmp/fit-milestone ios/FitSteps/FocusTraining.swift ios/FitSteps/Barco
 /tmp/fit-milestone
 node tests/regression.js
 ```
+
+## Shared workspace (0.3.3 / 9)
+From the native Today screen, open «واجهة فيت المشتركة». This presents the exact bundled web sources in a full-width workspace; use the top controls to return to the original interface or open Apple Health in a native sheet. The native build and installed data remain on the same bundle identifier. The web workspace has its own store, separate from the GitHub Pages origin and from native workout, meal and habit stores. Nothing is migrated automatically. The website retains its existing storage key, and this change does not deploy the live site.
+
+Run these from the repository root before opening a clean Xcode checkout:
+```sh
+bash scripts/stage-ios-web.sh
+(cd ios && xcodegen generate)
+open ios/FitSteps.xcodeproj
+```
+
+The shell can switch navigation between Arabic (RTL) and English (LTR); existing workout and log details are still Arabic. Bundled pages do not get any bridge to HealthKit, native app storage, or credentials. No real readings or demo step counts are rendered in the web workspace. The Apple Health toolbar button opens the read-only native Health flow. A real iPhone test is still required to confirm the final layout, sharing/import and on-device permission behavior.
