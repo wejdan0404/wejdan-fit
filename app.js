@@ -214,7 +214,8 @@ function moreView() {
         <button class="btn secondary" data-action="install-help">طريقة التثبيت</button></section>
         <section class="card"><h2>بياناتك وخصوصيتك</h2><p>سجلاتك محفوظة على هذا الجهاز. استخدمي النسخة الاحتياطية لنقلها إلى جهاز آخر.</p>
         <div class="actions-row"><button class="btn primary" data-action="export">${I('download')} تصدير JSON</button>
-        <button class="btn outline" data-action="import">${I('upload')} استيراد نسخة تجريبية</button></div>
+        <button class="btn outline" data-action="import">${I('upload')} ${shell.native ? 'استعادة نسخة JSON' : 'استيراد نسخة تجريبية'}</button></div>
+        ${shell.native ? '<input id="importPicker" type="file" accept="application/json,.json" hidden>' : ''}
         <div class="soft-rule"></div><button class="btn danger small" data-action="reset-data">مسح بيانات المعاينة</button></section>
         <section class="card"><h2>مصادر التصميم السلوكي</h2>
           <ul><li><a href="https://www.jmir.org/2024/1/e54375" target="_blank" rel="noopener noreferrer">تكوين العادات في التطبيقات · JMIR</a></li>
@@ -431,7 +432,39 @@ function demoBackup() {
   };
   return new Blob([JSON.stringify(example)], { type: 'application/json' });
 }
-function importJSON(file){const reader=new FileReader();reader.onload=()=>{try{const obj=JSON.parse(reader.result);const dat=obj.data||obj;if(!dat||typeof dat!=='object'||!dat.settings||typeof dat.settings!=='object'||!Array.isArray(dat.weights)||!Array.isArray(dat.meals)||!dat.workouts||typeof dat.workouts!=='object'||Array.isArray(dat.workouts))throw Error('format');if(dat.weights.some(x=>!x||!validDate(x.date)||!validNumber(x.kg,25,350))||dat.meals.some(x=>!x||!validDate(x.date)||(x.cal!=null&&!validNumber(x.cal,0,4000))))throw Error('invalid-rows');if(!confirm('تحميل المثال سيستبدل سجلات المعاينة في هذا المتصفح. متأكدة؟'))return;const previous=state;state=migrate(dat);if(!save()){state=previous;throw Error('save-failed')}render();toast('استعدنا بياناتك من النسخة الاحتياطية ✓')}catch(e){toast(e.message==='save-failed'?'تعذّر حفظ النسخة؛ بقيت بياناتك السابقة كما هي':'ملف النسخة الاحتياطية غير صالح؛ لم نغيّر سجلاتك')}};reader.readAsText(file)}
+function importJSON(file) {
+  const reader = new FileReader();
+  const invalid = 'ملف النسخة الاحتياطية غير صالح؛ لم نغيّر سجلاتك';
+  reader.onerror = () => toast('تعذّرت قراءة الملف؛ لم نغيّر سجلاتك');
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      const restored = parsed.data || parsed;
+      if (!restored || typeof restored !== 'object' || !restored.settings || typeof restored.settings !== 'object' ||
+          !Array.isArray(restored.weights) || !Array.isArray(restored.meals) || !restored.workouts ||
+          typeof restored.workouts !== 'object' || Array.isArray(restored.workouts)) throw Error('format');
+      if (restored.weights.some(entry => !entry || !validDate(entry.date) || !validNumber(entry.kg, 25, 350)) ||
+          restored.meals.some(entry => !entry || !validDate(entry.date) ||
+            (entry.cal != null && !validNumber(entry.cal, 0, 4000)))) throw Error('invalid-rows');
+      const message = shell.native
+        ? 'استعادة الملف تستبدل سجلات واجهة فيت المشتركة على هذا الآيفون فقط. متأكدة؟'
+        : 'تحميل المثال سيستبدل سجلات المعاينة في هذا المتصفح. متأكدة؟';
+      if (!confirm(message)) return;
+      const previous = state;
+      state = migrate(restored);
+      if (!save()) {
+        state = previous;
+        toast('تعذّر حفظ النسخة؛ بقيت بياناتك السابقة كما هي');
+        return;
+      }
+      render();
+      toast('استعدنا بياناتك من النسخة الاحتياطية ✓');
+    } catch {
+      toast(invalid);
+    }
+  };
+  reader.readAsText(file);
+}
 // Actions
 function installHelp(){const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);openModal('خلي WEJDAN FIT على شاشة جوالك',`<p class="muted">${ios?'على الآيفون: افتحي رابط التطبيق عبر Safari، اضغطي زر المشاركة، ثم «إضافة إلى الشاشة الرئيسية / Add to Home Screen». فعّلي خيار «فتح كتطبيق ويب» عند ظهوره.':'على أندرويد: افتحي الرابط في Chrome، واختاري «تثبيت التطبيق» من القائمة ⋮ أو من نافذة التثبيت إذا ظهرت.'}</p><div class="alert warn">${I('info')}<div>إنجازاتك تنحفظ محليًا على نفس الجوال والمتصفح. GitHub لا يستقبل سجلاتك، ولا توجد مزامنة بين الأجهزة. صدّري نسخة احتياطية من «المزيد» كل فترة ولا تفتحي التطبيق في وضع خاص.</div></div>${deferredInstallPrompt?'<button class="btn primary block" data-action="install-native">تثبيت التطبيق الآن</button>':''}`)}
 function onboard() {
@@ -555,7 +588,8 @@ function handleClick(e) {
       exportJSON();
       break;
     case 'import':
-      importJSON(demoBackup());
+      if (shell.native) document.getElementById('importPicker')?.click();
+      else importJSON(demoBackup());
       break;
     case 'reset-data': {
       if (!confirm('هذا سيمسح سجلات المعاينة في هذا المتصفح. متأكدة؟')) return;
@@ -675,7 +709,11 @@ function handleSubmit(e){
  }
 }
 function handleChange(e) {
-  if (e.target.id === 'mealPhoto') loadMealPhoto(e.target);
+  if (e.target.id === 'importPicker' && shell.native) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (file) importJSON(file);
+  } else if (e.target.id === 'mealPhoto') loadMealPhoto(e.target);
   else if (e.target.id === 'activityDemoStatus') { activityProvider.setStatus(e.target.value); render(true); }
 }
 function init(){shell.init(navRender);window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstallPrompt=e});document.getElementById('installHelpBtn')?.addEventListener('click',installHelp);document.getElementById('themeSwitch').addEventListener('click',()=>{state.settings.theme=state.settings.theme==='dark'?'light':'dark';save();render(true)});document.addEventListener('click',handleClick);document.addEventListener('submit',handleSubmit);document.addEventListener('change',handleChange);setInterval(routines.tick, 1000);document.addEventListener('keydown',e=>{const modal=document.querySelector('#modalRoot .modal');if(e.key==='Escape'&&modal&&state.settings.setupComplete){closeModal();return}if(e.key==='Tab'&&modal){const focusables=Array.from(modal.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled])')).filter(x=>x.getClientRects().length);if(!focusables.length)return;const first=focusables[0],last=focusables[focusables.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}});render();save();if(!state.settings.setupComplete)onboard();else habitTools.consumeShortcut();if(!shell.native && 'serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});}
