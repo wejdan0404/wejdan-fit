@@ -17,7 +17,11 @@ const mealIdeas = [
   { id: 'tamees', name: 'تميس بالبيض والطماطم', minutes: 15, ingredients: ['تميس', 'بيض', 'طماطم'], prep: 'جهّزي البيض والطماطم وقدّميهما مع التميس.' }
 ];
 
-const cues = [['hungry', 'جوعانة'], ['craving', 'مشتهية'], ['stressed', 'متوترة'], ['satisfied', 'شبعانة']];
+const cueGroups = [
+  { title: 'الجوع والشبع', options: [['hungry', 'جوعانة'], ['craving', 'مشتهية'], ['satisfied', 'شبعانة']] },
+  { title: 'المزاج', options: [['happy', 'مبسوطة'], ['calm', 'هادية'], ['stressed', 'متوترة'], ['low', 'مزاجي منخفض']] }
+];
+const cues = cueGroups.flatMap(group => group.options);
 const nutritionModes = ['habits', 'calories'];
 const defaults = () => ({ mode: 'habits', favorites: [], plan: [], bought: [], extras: [], cues: {}, reviews: {} });
 const plainText = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
@@ -101,10 +105,11 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
   function view() {
     const state = getState();
     const plan = get();
-    const meals = state.meals.filter(meal => meal.date === today());
+    const date = today();
+    const meals = state.meals.filter(meal => meal.date === date);
     const calories = plan.mode === 'calories';
     const tally = ingredientCounts();
-    const selectedCues = plan.cues[today()] || [];
+    const selectedCues = plan.cues[date] || [];
     return `${pageHeader('أكلي', 'سجّلي وجباتك المعتادة واختاري طريقة المتابعة اللي تناسبك.')}
       <section class="card plan-hero">
         <div class="card-header"><div><h2>تسجيل الأكل اليوم</h2><span class="card-sub">${fmt(meals.length)} وجبة أو سناك مسجّل</span></div>
@@ -129,8 +134,10 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
             <button class="btn-plain" data-action="food-unfavorite" data-id="${esc(meal.id)}">إزالة الحفظ</button></div></li>`).join('')}</ul>` :
             '<p class="subtle">فعّلي «احفظيها ضمن وجباتي» عند التسجيل عشان تضيفين الوجبة بسرعة المرة الجاية.</p>'}
         </section>
-        <section class="card"><h2>كيف كان شعورك اليوم؟</h2><p class="subtle">اختاري اللي يصف يومك. تقدرين تختارين أكثر من شعور أو تتركينها فاضية.</p>
-          <div class="pills">${cues.map(([id, label]) => `<button class="pill ${selectedCues.includes(id) ? 'active' : ''}" data-action="food-cue" data-id="${id}" aria-pressed="${selectedCues.includes(id)}">${label}</button>`).join('')}</div>
+        <section class="card"><h2>كيف كان شعورك اليوم؟</h2><p class="subtle">تقدرين تختارين أكثر من شعور أو تتركينها فاضية.</p>
+          ${cueGroups.map(({ title, options }) => `<fieldset class="fit-fieldset"><legend>${title}</legend>
+            <div class="pills">${options.map(([id, label]) => `<button type="button" class="pill ${selectedCues.includes(id) ? 'active' : ''}" data-action="food-cue" data-date="${date}" data-id="${id}" aria-pressed="${selectedCues.includes(id)}">${label}</button>`).join('')}</div>
+          </fieldset>`).join('')}
         </section>
       </div>
       <div class="grid two feature-grid feature-section">
@@ -187,12 +194,18 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
     const stats = weeklySnapshot();
     const dates = Object.keys(get().reviews).sort();
     const latest = get().reviews[dates.at(-1)] || {};
-    const counts = cues.map(([id, label]) => [label, Object.entries(get().cues)
-      .filter(([date, selected]) => date >= stats.from && date <= stats.to && selected.includes(id)).length]).filter(([, count]) => count);
+    const recentCues = Object.entries(get().cues)
+      .filter(([date]) => date >= stats.from && date <= stats.to).map(([, selected]) => selected);
+    const cueSummary = cueGroups.map(({ title, options }) => {
+      const counts = options.map(([id, label]) => [label, recentCues.filter(selected => selected.includes(id)).length]);
+      const rows = counts.filter(([, count]) => count)
+        .map(([label, count]) => `<li>${label} · ${fmt(count)} أيام</li>`).join('');
+      return rows ? `<h3>${title}</h3><ul class="fit-cue-summary">${rows}</ul>` : '';
+    }).join('');
     return `<section class="card feature-section"><h2>مراجعة الأسبوع</h2>
       <p class="subtle">آخر ٧ أيام · ${fmt(stats.meals)} وجبة مسجّلة${stats.walk === null ? '' : ` · ${fmt(stats.walk)} دقيقة مشي في سجل العادات`}</p>
       ${stats.sleepDays ? `<p class="subtle">متوسط النوم المسجّل ${fmt(stats.avgSleep, 1)} ساعة · الليالي المسجّلة ${fmt(stats.sleepDays)} من ٧</p>` : ''}
-      ${counts.length ? `<ul class="fit-cue-summary">${counts.map(([label, count]) => `<li>${label} · ${fmt(count)} أيام</li>`).join('')}</ul>` : ''}
+      ${cueSummary}
       ${latest.next ? `<p>خطوتك القادمة: <strong>${esc(latest.next)}</strong></p>` : ''}
       <form id="foodReviewForm" class="feature-form">
         <div class="form-grid"><label class="field">وش ساعدك؟<textarea name="worked" maxlength="220">${esc(get().reviews[today()]?.worked || '')}</textarea></label>
@@ -211,8 +224,19 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
     const plan = get();
     if (name === 'food-track' && nutritionModes.includes(id)) changeFood({ mode: id });
     if (name === 'food-cue' && cues.some(cue => cue[0] === id)) {
-      const entries = plan.cues[today()] || [];
-      changeFood({ cues: { ...plan.cues, [today()]: entries.includes(id) ? entries.filter(item => item !== id) : [...entries, id] } });
+      const date = today();
+      const wasFocused = document.activeElement === button;
+      if (button.dataset.date !== date) {
+        render(true);
+        toast('تغيّر التاريخ. اختاري شعورك لليوم.');
+      } else {
+        const entries = plan.cues[date] || [];
+        const next = entries.includes(id) ? entries.filter(item => item !== id) : [...entries, id];
+        if (!changeFood({ cues: { ...plan.cues, [date]: next } })) return;
+      }
+      if (wasFocused) {
+        document.querySelector(`button[data-action="food-cue"][data-id="${id}"]`)?.focus({ preventScroll: true });
+      }
     }
     if (name === 'food-idea' && findMeal(id)) mealModal(findMeal(id));
     if (name === 'food-plan' && findMeal(id)) {
