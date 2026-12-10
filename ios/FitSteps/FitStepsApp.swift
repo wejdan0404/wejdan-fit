@@ -221,13 +221,17 @@ private final class MealLog: ObservableObject {
 
 private struct NutritionView: View {
     @StateObject private var log = MealLog()
+    @StateObject private var water = WaterLog()
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("fit.dailyCalorieGoal") private var storedGoal = 0
     @AppStorage("fit.snackCount") private var snackCount = 1
+    @AppStorage("fit.waterGoalML") private var waterGoalML = 0
     @State private var editing: MealEntry?
     @State private var addingMeal: MealKind?
     @State private var selectedSnackSlot = 1
     @State private var showingGoal = false
+    @State private var showingWaterGoal = false
+    @State private var showingWaterAmount = false
     private var goal: Int? { storedGoal > 0 ? storedGoal : nil }
     private var total: Int { log.entries.reduce(0) { $0 + $1.calories } }
 
@@ -258,6 +262,37 @@ private struct NutritionView: View {
                 Section("تنظيم اليوم") {
                     Stepper("عدد السناكات: \(snackCount)", value: $snackCount, in: 0...6)
                 }
+                Section("الماء") {
+                    LabeledContent("المسجّل من فيت", value: water.entries.isEmpty ? "ما سجّلتِ" : "\(water.total.formatted()) مل")
+                    if waterGoalML > 0 {
+                        LabeledContent("هدفك الاختياري", value: "\(waterGoalML.formatted()) مل")
+                        if !water.entries.isEmpty {
+                            LabeledContent("المتبقي للوصول لهدفك", value: "\(max(0, waterGoalML - water.total).formatted()) مل")
+                        }
+                    } else {
+                        Text("اختاري هدفًا شخصيًا إذا رغبتِ؛ ما فيه هدف افتراضي مفروض.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    HStack {
+                        Button("+ ٢٥٠ مل") { water.add(250) }
+                            .buttonStyle(.bordered)
+                        Button("+ ٥٠٠ مل") { water.add(500) }
+                            .buttonStyle(.bordered)
+                    }
+                    HStack {
+                        Button("كمية أخرى") { showingWaterAmount = true }
+                        Spacer()
+                        Button("تعديل الهدف") { showingWaterGoal = true }
+                    }
+                    if waterGoalML > 0 {
+                        Button("إزالة هدف الماء", role: .destructive) { waterGoalML = 0 }
+                    }
+                    if !water.entries.isEmpty {
+                        Button("تراجع عن آخر إضافة", role: .destructive) { water.undoLast() }
+                    }
+                    Text("تسجيل يدوي على هذا الجهاز، منفصل عن قراءات الماء في «صحتي».")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
                 ForEach([MealKind.breakfast, .lunch, .dinner]) { kind in
                     mealSection(kind: kind, title: kind.title, snackSlot: nil)
                 }
@@ -269,8 +304,11 @@ private struct NutritionView: View {
             }
             .navigationTitle("أكلي اليوم")
             .onAppear { log.load() }
+            .onAppear { water.load() }
             .onChange(of: scenePhase) { phase in if phase == .active { log.load() } }
+            .onChange(of: scenePhase) { phase in if phase == .active { water.load() } }
             .onReceive(NotificationCenter.default.publisher(for: Notification.Name.NSSystemTimeZoneDidChange)) { _ in log.load() }
+            .onReceive(NotificationCenter.default.publisher(for: Notification.Name.NSSystemTimeZoneDidChange)) { _ in water.load() }
             .sheet(item: $editing) { item in
                 MealEditor(entry: item) { log.save($0) }
             }
@@ -279,6 +317,12 @@ private struct NutritionView: View {
             }
             .sheet(isPresented: $showingGoal) {
                 GoalEditor(goal: storedGoal) { storedGoal = $0 }
+            }
+            .sheet(isPresented: $showingWaterGoal) {
+                MilliliterEditor(title: "هدف الماء", initial: waterGoalML > 0 ? waterGoalML : 2000, action: { waterGoalML = $0 })
+            }
+            .sheet(isPresented: $showingWaterAmount) {
+                MilliliterEditor(title: "إضافة ماء", initial: 250, action: { water.add($0) })
             }
         }
     }
@@ -369,23 +413,231 @@ private struct GoalEditor: View {
     }
 }
 
+private struct WaterEntry: Codable, Identifiable {
+    var id = UUID()
+    let amountML: Int
+    let createdAt: Date
+}
+
+@MainActor
+private final class WaterLog: ObservableObject {
+    @Published private(set) var entries: [WaterEntry] = []
+    private let defaults = UserDefaults.standard
+    private var key: String {
+        let day = Calendar.current.dateComponents([.year, .month, .day], from: .now)
+        return "fit.water.local.\(day.year ?? 0)-\(day.month ?? 0)-\(day.day ?? 0)"
+    }
+    var total: Int { entries.reduce(0) { $0 + $1.amountML } }
+    func load() {
+        guard let data = defaults.data(forKey: key), let saved = try? JSONDecoder().decode([WaterEntry].self, from: data) else {
+            entries = []; return
+        }
+        entries = saved
+    }
+    func add(_ amount: Int) {
+        guard amount > 0, amount <= 5000 else { return }
+        entries.append(WaterEntry(amountML: amount, createdAt: .now)); save()
+    }
+    func undoLast() {
+        guard let last = entries.indices.max(by: { entries[$0].createdAt < entries[$1].createdAt }) else { return }
+        entries.remove(at: last); save()
+    }
+    private func save() {
+        if let data = try? JSONEncoder().encode(entries) { defaults.set(data, forKey: key) }
+    }
+}
+
+private struct MilliliterEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var amount: Int
+    let title: String
+    let action: (Int) -> Void
+    init(title: String, initial: Int, action: @escaping (Int) -> Void) {
+        self.title = title; self.action = action; _amount = State(initialValue: initial)
+    }
+    var body: some View {
+        NavigationStack {
+            Form {
+                Stepper("\(amount.formatted()) مل", value: $amount, in: 50...5000, step: 50)
+                Text(title == "هدف الماء" ? "هذا هدف شخصي اختياري، وليس توصية طبية." : "راجعي الكمية قبل إضافتها إلى سجل اليوم.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            .navigationTitle(title)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("إلغاء") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("حفظ") { action(amount); dismiss() } }
+            }
+        }
+    }
+}
+
+private enum ActivityKind: String, Codable, CaseIterable, Identifiable {
+    case walking, running, cycling, strength, mobility, other
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .walking: "مشي"
+        case .running: "جري"
+        case .cycling: "دراجة"
+        case .strength: "مقاومة"
+        case .mobility: "مرونة"
+        case .other: "نشاط آخر"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .walking: "figure.walk"
+        case .running: "figure.run"
+        case .cycling: "bicycle"
+        case .strength: "dumbbell"
+        case .mobility: "figure.cooldown"
+        case .other: "figure.mixed.cardio"
+        }
+    }
+}
+
+private struct ActivityEntry: Codable, Identifiable {
+    var id = UUID()
+    var kind: ActivityKind
+    var minutes: Int
+    var note: String
+    var createdAt: Date = .now
+}
+
+@MainActor
+private final class ActivityLog: ObservableObject {
+    @Published private(set) var entries: [ActivityEntry] = []
+    private let key = "fit.activity.entries"
+    private let defaults = UserDefaults.standard
+    func load() {
+        if let data = defaults.data(forKey: key), let saved = try? JSONDecoder().decode([ActivityEntry].self, from: data) {
+            entries = saved
+        } else { entries = [] }
+    }
+    func add(_ entry: ActivityEntry) {
+        entries.append(entry); persist()
+    }
+    func delete(_ entry: ActivityEntry) {
+        entries.removeAll { $0.id == entry.id }; persist()
+    }
+    func entries(on day: Date) -> [ActivityEntry] {
+        entries.filter { Calendar.current.isDate($0.createdAt, inSameDayAs: day) }.sorted { $0.createdAt > $1.createdAt }
+    }
+    private func persist() {
+        if let data = try? JSONEncoder().encode(entries) { defaults.set(data, forKey: key) }
+    }
+}
+
+private struct ActivityEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var kind: ActivityKind = .walking
+    @State private var minutes = 20
+    @State private var note = ""
+    let onSave: (ActivityEntry) -> Void
+    var body: some View {
+        NavigationStack {
+            Form {
+                Picker("النشاط", selection: $kind) {
+                    ForEach(ActivityKind.allCases) { Text($0.title).tag($0) }
+                }
+                Stepper("المدة: \(minutes) دقيقة", value: $minutes, in: 1...600)
+                TextField("ملاحظة اختيارية", text: $note, axis: .vertical)
+                Text("سجّلي نشاطًا أنجزتيه بنفسك. هذا السجل يدوي ولا يضيف بيانات إلى «صحتي» أو يبدأ خطة تمرين.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            .navigationTitle("تسجيل نشاط")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("إلغاء") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("حفظ") {
+                        onSave(ActivityEntry(kind: kind, minutes: minutes, note: note.trimmingCharacters(in: .whitespacesAndNewlines)))
+                        dismiss()
+                    }
+                }
+            }
+        }
+    }
+}
+
 private struct ProgressViewScreen: View {
     @AppStorage("fit.dailyCalorieGoal") private var goal = 0
+    @StateObject private var activity = ActivityLog()
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var addingActivity = false
+    private var days: [Date] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: .now)
+        return (0..<7).compactMap { offset in calendar.date(byAdding: .day, value: -offset, to: today) }.reversed()
+    }
     var body: some View {
         NavigationStack {
             List {
-                Section("هذا الأسبوع") {
-                    Text("لم تُسجّل حصص في فيت بعد.").foregroundStyle(.secondary)
-                    Text("سجلات الأكل محفوظة بحسب اليوم على هذا الجهاز فقط.").foregroundStyle(.secondary)
+                Section {
+                    Button("تسجيل نشاط أنجزتيه", systemImage: "plus.circle.fill") { addingActivity = true }
+                    Text("السجل يدوي للنشاط الذي نفّذتيه، ولا يغيّر جدول التمارين أو يكتب إلى «صحتي».")
+                        .font(.footnote).foregroundStyle(.secondary)
+                } header: { Text("النشاط الرياضي") }
+                Section("مراجعة آخر ٧ أيام") {
+                    let recent = activity.entries.filter { entry in days.contains(where: { Calendar.current.isDate($0, inSameDayAs: entry.createdAt) }) }
+                    if recent.isEmpty {
+                        Text("ما فيه نشاط مسجّل في هذه الفترة. أضيفي نشاطًا بعد ما تنجزينه، أو اتركي السجل فارغًا.")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        let totalMinutes = recent.reduce(0) { $0 + $1.minutes }
+                        LabeledContent("إجمالي المدة المسجّلة", value: "\(totalMinutes) دقيقة")
+                        LabeledContent("عدد الإدخالات", value: "\(recent.count)")
+                    }
+                    ForEach(days, id: \.self) { day in
+                        let entries = activity.entries(on: day)
+                        if entries.isEmpty {
+                            LabeledContent(day.formatted(date: .abbreviated, time: .omitted), value: "لا سجل")
+                                .foregroundStyle(.secondary)
+                        } else {
+                            NavigationLink {
+                                ActivityDayView(day: day, entries: entries, onDelete: activity.delete)
+                            } label: {
+                                LabeledContent(day.formatted(date: .abbreviated, time: .omitted), value: "\(entries.reduce(0) { $0 + $1.minutes }) د · \(entries.count) نشاط")
+                            }
+                        }
+                    }
                 }
                 Section("مصادر البيانات") {
                     Label("HealthKit: قراءة «صحتي» بإذن مستقل", systemImage: "heart.text.square")
                     Label("الأكل: إدخالات يدوية في فيت", systemImage: "fork.knife")
+                    Label("النشاط: تسجيل يدوي محلي", systemImage: "figure.run")
                     if goal == 0 { Text("لم يُحدد هدف يومي بعد.").foregroundStyle(.secondary) }
                 }
             }
             .navigationTitle("تقدّمي")
+            .onAppear { activity.load() }
+            .onChange(of: scenePhase) { phase in if phase == .active { activity.load() } }
+            .sheet(isPresented: $addingActivity) { ActivityEditor { activity.add($0) } }
         }
+    }
+}
+
+private struct ActivityDayView: View {
+    let day: Date
+    let entries: [ActivityEntry]
+    let onDelete: (ActivityEntry) -> Void
+    var body: some View {
+        List {
+            Section(day.formatted(date: .complete, time: .omitted)) {
+                ForEach(entries) { entry in
+                    VStack(alignment: .leading, spacing: 5) {
+                        Label(entry.kind.title, systemImage: entry.kind.symbol)
+                        Text("\(entry.minutes) دقيقة · \(entry.createdAt.formatted(date: .omitted, time: .shortened))")
+                            .font(.footnote).foregroundStyle(.secondary)
+                        if !entry.note.isEmpty { Text(entry.note).font(.footnote) }
+                    }
+                    .swipeActions {
+                        Button("حذف", role: .destructive) { onDelete(entry) }
+                    }
+                }
+            }
+        }
+        .navigationTitle("تفاصيل النشاط")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
