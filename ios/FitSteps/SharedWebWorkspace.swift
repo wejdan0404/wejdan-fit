@@ -6,7 +6,7 @@ struct SharedWorkspaceView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var showsHealth = false
     @State private var error = false
-    @State private var backup: WorkspaceBackup?
+    @State private var exportedFile: WorkspaceExport?
     @State private var reload = UUID()
 
     var body: some View {
@@ -34,7 +34,7 @@ struct SharedWorkspaceView: View {
                 Button("حاولي مرة ثانية") { error = false; reload = UUID() }.padding()
                 Spacer()
             } else {
-                FitBundledWebView(onError: { error = true }, onBackup: { backup = .init(url: $0) })
+                FitBundledWebView(onError: { error = true }, onExport: { exportedFile = .init(url: $0) })
                     .id(reload)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .accessibilityIdentifier("fitSharedWeb")
@@ -50,29 +50,35 @@ struct SharedWorkspaceView: View {
                 }
             }
         }
-        .sheet(item: $backup, onDismiss: { backup = nil }) { file in
+        .sheet(item: $exportedFile) { file in
             NavigationStack {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("نسخة من سجلات الواجهة المشتركة فقط. ما تشمل بيانات صحتي ولا سجلات الواجهة الأصلية.")
-                    ShareLink(item: file.url) { Label("احفظي النسخة في الملفات أو شاركيها", systemImage: "square.and.arrow.up") }
-                }.padding().navigationTitle("نسخة فيت")
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("تم") { backup = nil } } }
+                    Text(file.isCalendar
+                         ? "ملف مواعيد تجريبية. تقدرين تحفظينه وتستوردينه في تقويم يدعم التنبيهات."
+                         : "نسخة من سجلات الواجهة المشتركة فقط. ما تشمل بيانات صحتي ولا سجلات الواجهة الأصلية.")
+                    ShareLink(item: file.url) {
+                        Label(file.isCalendar ? "احفظي ملف المواعيد أو شاركيه" : "احفظي النسخة في الملفات أو شاركيها",
+                              systemImage: "square.and.arrow.up")
+                    }
+                }.padding().navigationTitle(file.isCalendar ? "مواعيد التقويم" : "نسخة فيت")
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("تم") { exportedFile = nil } } }
             }
             .onDisappear { try? FileManager.default.removeItem(at: file.url.deletingLastPathComponent()) }
         }
     }
 }
 
-private struct WorkspaceBackup: Identifiable {
+private struct WorkspaceExport: Identifiable {
     let url: URL
     var id: URL { url }
+    var isCalendar: Bool { url.pathExtension == "ics" }
 }
 
 private struct FitBundledWebView: UIViewRepresentable {
     let onError: () -> Void
-    let onBackup: (URL) -> Void
+    let onExport: (URL) -> Void
 
-    func makeCoordinator() -> Coordinator { Coordinator(onError: onError, onBackup: onBackup) }
+    func makeCoordinator() -> Coordinator { Coordinator(onError: onError, onExport: onExport) }
 
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
@@ -95,11 +101,11 @@ private struct FitBundledWebView: UIViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
         var entry: URL?
         let onError: () -> Void
-        let onBackup: (URL) -> Void
+        let onExport: (URL) -> Void
         private var files: [ObjectIdentifier: URL] = [:]
 
-        init(onError: @escaping () -> Void, onBackup: @escaping (URL) -> Void) {
-            self.onError = onError; self.onBackup = onBackup
+        init(onError: @escaping () -> Void, onExport: @escaping (URL) -> Void) {
+            self.onError = onError; self.onExport = onExport
         }
 
         private func isLocalPage(_ url: URL) -> Bool {
@@ -138,19 +144,27 @@ private struct FitBundledWebView: UIViewRepresentable {
 
         func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String,
                       completionHandler: @escaping (URL?) -> Void) {
-            guard suggestedFilename.lowercased().hasSuffix(".json"),
-                  response.expectedContentLength <= 12_000_000 else { completionHandler(nil); return }
+            let filename: String
+            if suggestedFilename.lowercased().hasSuffix(".json") {
+                filename = "WEJDAN_FIT_backup.json"
+            } else if suggestedFilename == "WEJDAN-FIT-demo-reminders.ics" {
+                filename = suggestedFilename
+            } else {
+                completionHandler(nil)
+                return
+            }
+            guard response.expectedContentLength <= 12_000_000 else { completionHandler(nil); return }
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
             do {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                let file = folder.appendingPathComponent("WEJDAN_FIT_backup.json")
+                let file = folder.appendingPathComponent(filename)
                 files[ObjectIdentifier(download)] = file
                 completionHandler(file)
             } catch { completionHandler(nil) }
         }
 
         func downloadDidFinish(_ download: WKDownload) {
-            if let file = files.removeValue(forKey: ObjectIdentifier(download)) { onBackup(file) }
+            if let file = files.removeValue(forKey: ObjectIdentifier(download)) { onExport(file) }
         }
 
         func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
