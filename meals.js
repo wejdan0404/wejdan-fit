@@ -23,6 +23,10 @@ const defaults = () => ({ mode: 'habits', favorites: [], plan: [], bought: [], e
 const plainText = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
 const items = value => Array.isArray(value) ? [...new Set(value.map(item => plainText(item, 80)).filter(Boolean))] : [];
 const parseItems = value => items((value || '').split(/[,،\n]+/)).slice(0, 30);
+const searchText = value => value.normalize('NFC')
+  .replace(/[\u0640\u064B-\u065F\u0670]/g, '')
+  .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+  .replace(/\s+/g, ' ').trim().toLowerCase();
 const numbers = { cal: 4000, protein: 300, carbs: 600, fat: 300 };
 
 function isRecordedNutrient(meal, key) {
@@ -61,7 +65,7 @@ function restoreFood(raw, validDate, validNumber) {
 
 function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save, render, toast, openModal, closeModal, mealModal, targets, foodType, nutrientTotal, nutrientCoverage, weeklySnapshot }) {
   const get = () => getState().foodPlan;
-  let filters = { query: '', minutes: '', pantry: [] };
+  let filters = { query: '', minutes: '', pantry: [], readyOnly: false };
   const definitions = () => [...mealIdeas, ...get().favorites];
   const findMeal = id => definitions().find(meal => meal.id === id);
   const hasLoggedCalories = meal => isRecordedNutrient(meal, 'cal');
@@ -81,10 +85,14 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
   }
 
   function choices() {
-    const { query, minutes, pantry } = filters;
-    return mealIdeas.filter(meal => (!query || meal.name.includes(query)) && (!minutes || meal.minutes <= Number(minutes)))
-      .map(meal => ({ ...meal, missing: pantry.length ? meal.ingredients.filter(item => !pantry.includes(item)) : [] }))
-      .sort((a, b) => (pantry.length ? a.missing.length - b.missing.length : 0) || (minutes ? a.minutes - b.minutes : 0));
+    const { query, minutes, pantry, readyOnly } = filters;
+    if (readyOnly && !pantry.length) return [];
+    const term = searchText(query);
+    const available = new Set(pantry.map(searchText));
+    return mealIdeas.filter(meal => searchText(meal.name).includes(term) && (!minutes || meal.minutes <= Number(minutes)))
+      .map(meal => ({ ...meal, missing: available.size ? meal.ingredients.filter(item => !available.has(searchText(item))) : [] }))
+      .filter(meal => !readyOnly || meal.missing.length === 0)
+      .sort((a, b) => a.missing.length - b.missing.length || (minutes ? a.minutes - b.minutes : 0));
   }
 
   function ingredientCounts() {
@@ -95,6 +103,9 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
     return tally;
   }
 
+  const shoppingKeys = tally => new Set([...tally.keys()].map(searchText));
+  const unlistedIngredients = (meal, listed) => meal.missing.filter(item => !listed.has(searchText(item)));
+
   const planButton = id => `<button class="btn outline small" type="button" data-action="food-plan" data-id="${esc(id)}" aria-pressed="${get().plan.includes(id)}">
     ${get().plan.includes(id) ? 'إزالة من المشتريات' : 'أضيفي للمشتريات'}</button>`;
 
@@ -104,7 +115,12 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
     const meals = state.meals.filter(meal => meal.date === today());
     const calories = plan.mode === 'calories';
     const tally = ingredientCounts();
+    const shopping = shoppingKeys(tally);
     const selectedCues = plan.cues[today()] || [];
+    const matchingMeals = choices();
+    const noIdeas = filters.readyOnly
+      ? (filters.pantry.length ? 'ما لقينا وجبة بكل المكونات المتوفرة ضمن بحثك والوقت المحدد. تقدرين توسّعين البحث أو تعرضين الوجبات اللي ينقصها شيء.' : 'اكتبي المكونات المتوفرة أول عشان نعرض لك الوجبات اللي تقدرين تسوينها.')
+      : 'ما لقينا وجبة ضمن الوقت والبحث. جرّبي وقتًا أطول أو اسمًا آخر.';
     return `${pageHeader('أكلي', 'سجّلي وجباتك المعتادة واختاري طريقة المتابعة اللي تناسبك.')}
       <section class="card plan-hero">
         <div class="card-header"><div><h2>تسجيل الأكل اليوم</h2><span class="card-sub">${fmt(meals.length)} وجبة أو سناك مسجّل</span></div>
@@ -140,16 +156,21 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
             <label class="field">كم وقتك؟<select name="minutes">
               ${[['','أي وقت'],['5','٥ دقائق'],['10','١٠ دقائق'],['15','١٥ دقيقة'],['30','٣٠ دقيقة']].map(([id, label]) =>
                 `<option value="${id}" ${filters.minutes === id ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div>
-            <label class="field">وش متوفر عندك؟<input name="pantry" maxlength="350" placeholder="خبز، خيار، تونة" value="${esc(filters.pantry.join('، '))}"></label>
+            <label class="field">وش متوفر عندك؟ افصلي المكونات بأسطر أو فواصل
+              <textarea name="pantry" rows="2" maxlength="350" placeholder="خبز، خيار، تونة">${esc(filters.pantry.join('\n'))}</textarea></label>
+            <label class="fit-check"><input type="checkbox" name="readyOnly"${filters.readyOnly ? ' checked' : ''}> اعرضي الوجبات اللي كل مكوناتها متوفرة</label>
             <button type="submit" class="btn secondary small">عرض الخيارات</button>
           </form>
-          <ul class="status-list">${choices().map(meal => `<li class="meal-list-item">
+          <p id="mealIdeaResults" class="subtle feature-section" tabindex="-1">${matchingMeals.length
+            ? 'عدد الوجبات المطابقة ' + fmt(matchingMeals.length) : noIdeas}</p>
+          ${matchingMeals.length ? `<ul class="status-list">${matchingMeals.map(meal => `<li class="meal-list-item">
             <div class="recipe-meta"><h3>${meal.name}</h3><span class="tag outline">${fmt(meal.minutes)} دقيقة تقريبًا</span></div>
             <p class="subtle">${esc(meal.ingredients.join('، '))}</p>
             ${filters.pantry.length ? `<p class="subtle">${meal.missing.length ? 'قد تحتاجين: ' + esc(meal.missing.join('، ')) : 'كل المكونات موجودة حسب قائمتك'}</p>` : ''}
             <details><summary>فكرة للتجهيز</summary><p>${meal.prep}</p></details>
-            <div class="actions-row"><button class="btn secondary small" data-action="food-idea" data-id="${meal.id}">سجّليها</button>${planButton(meal.id)}</div>
-          </li>`).join('') || '<li class="subtle feature-section">ما لقينا وجبة ضمن الوقت والبحث. جرّبي وقتًا أطول أو اسمًا آخر.</li>'}</ul>
+            <div class="actions-row"><button class="btn secondary small" data-action="food-idea" data-id="${meal.id}">سجّليها</button>${planButton(meal.id)}
+              ${unlistedIngredients(meal, shopping).length ? `<button class="btn outline small" type="button" data-action="food-buy-missing" data-id="${meal.id}">أضيفي الناقص فقط</button>` : ''}</div>
+          </li>`).join('')}</ul>` : ''}
         </section>
         <section class="card" aria-labelledby="shoppingTitle"><h2 id="shoppingTitle">قائمة المشتريات</h2>
           <p class="subtle">${plan.plan.length ? 'من ' + fmt(plan.plan.length) + ' وجبة مختارة. المكونات المشتركة تظهر مرة واحدة.' : 'اختاري وجبة لتجميع مكوناتها أو أضيفي صنفًا بنفسك.'}</p>
@@ -215,6 +236,12 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
       changeFood({ cues: { ...plan.cues, [today()]: entries.includes(id) ? entries.filter(item => item !== id) : [...entries, id] } });
     }
     if (name === 'food-idea' && findMeal(id)) mealModal(findMeal(id));
+    if (name === 'food-buy-missing') {
+      const meal = choices().find(option => option.id === id);
+      if (!meal) return;
+      const missing = unlistedIngredients(meal, shoppingKeys(ingredientCounts()));
+      if (missing.length) changeFood({ extras: items([...plan.extras, ...missing]) }, 'أُضيفت المكونات الناقصة للمشتريات.');
+    }
     if (name === 'food-plan' && findMeal(id)) {
       const next = plan.plan.includes(id) ? plan.plan.filter(item => item !== id) : [...plan.plan, id];
       changeFood({ plan: next, bought: keepBought(next, plan.extras) });
@@ -276,9 +303,14 @@ function createMeals({ getState, today, validNumber, fmt, esc, pageHeader, save,
   function submit(id, data) {
     if (!formIds.includes(id)) return false;
     if (id === 'foodFiltersForm') {
-      filters = { query: plainText(data.query, 100), minutes: ['5','10','15','30'].includes(data.minutes) ? data.minutes : '', pantry: parseItems(data.pantry) };
+      filters = {
+        query: plainText(data.query, 100),
+        minutes: ['5','10','15','30'].includes(data.minutes) ? data.minutes : '',
+        pantry: parseItems(data.pantry).filter(searchText),
+        readyOnly: data.readyOnly === 'on'
+      };
       render(true);
-      document.getElementById('mealIdeas')?.scrollIntoView({ block: 'nearest' });
+      document.getElementById('mealIdeaResults')?.focus();
     }
     if (id === 'foodGroceryForm') {
       const item = plainText(data.item, 80);
