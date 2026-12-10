@@ -1,5 +1,7 @@
 import SwiftUI
 import HealthKit
+import UIKit
+import Vision
 
 @main
 struct FitStepsApp: App {
@@ -10,18 +12,61 @@ struct FitStepsApp: App {
 
 private enum FitTab: Hashable { case today, training, food, progress }
 
+private enum FitPalette {
+    static let page = adaptive(light: 0xF2F7FE, dark: 0x0E121C)
+    static let surface = adaptive(light: 0xFFFFFF, dark: 0x181C26)
+    static let ink = adaptive(light: 0x0E121C, dark: 0xFFFFFF)
+    static let secondary = adaptive(light: 0x2B3358, dark: 0xD1D2D5)
+    static let muted = adaptive(light: 0x50545C, dark: 0xA2A4A9)
+    static let brand = adaptive(light: 0x6172B5, dark: 0x7587CF)
+    static let pale = adaptive(light: 0xE8F2FF, dark: 0x222E49)
+    static let stroke = adaptive(light: 0xD9E6F7, dark: 0x363E56)
+    static let blue = adaptive(light: 0x9BC4EE, dark: 0xBEDAF7)
+    static let success = adaptive(light: 0x207F4D, dark: 0x78E8AF)
+    static let hero = LinearGradient(colors: [Color(hex: 0x303E77), brand, Color(hex: 0x7F95CB)], startPoint: .leading, endPoint: .trailing)
+}
+
+private func adaptive(light: UInt32, dark: UInt32) -> Color {
+    Color(uiColor: UIColor { traits in UIColor(hex: traits.userInterfaceStyle == .dark ? dark : light) })
+}
+
+private extension UIColor {
+    convenience init(hex: UInt32) {
+        self.init(red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
+                  blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+    }
+}
+
+private extension Color {
+    init(hex: UInt32) { self.init(uiColor: UIColor(hex: hex)) }
+}
+
+private struct FitBrandMark: View {
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 16).fill(.white.opacity(0.16))
+                .overlay(RoundedRectangle(cornerRadius: 16).stroke(.white.opacity(0.28), lineWidth: 1))
+            Text("W").font(.system(size: 27, weight: .black, design: .serif)).foregroundStyle(.white)
+            Image(systemName: "sparkle").font(.system(size: 12, weight: .bold)).foregroundStyle(FitPalette.blue).offset(x: 13, y: 13)
+        }.frame(width: 48, height: 48).accessibilityHidden(true)
+    }
+}
+
 private struct FitRootView: View {
     @State private var selection: FitTab = .today
+    @StateObject private var workout = WorkoutSessionModel()
     var body: some View {
         TabView(selection: $selection) {
-            StepsView(openTraining: { selection = .training }).tabItem { Label("اليوم", systemImage: "sun.max") }.tag(FitTab.today)
-            WorkoutTab()
+            StepsView(openTraining: { selection = .training }).environmentObject(workout).tabItem { Label("اليوم", systemImage: "sun.max") }.tag(FitTab.today)
+            WorkoutTab().environmentObject(workout)
                 .tabItem { Label("تماريني", systemImage: "figure.strengthtraining.traditional") }.tag(FitTab.training)
             FoodTab()
                 .tabItem { Label("أكلي", systemImage: "fork.knife") }.tag(FitTab.food)
-            ProgressTab().tabItem { Label("تقدّمي", systemImage: "chart.xyaxis.line") }.tag(FitTab.progress)
+            ProgressTab().environmentObject(workout).tabItem { Label("تقدّمي", systemImage: "chart.xyaxis.line") }.tag(FitTab.progress)
         }
-        .tint(.teal)
+        .tint(FitPalette.brand)
+        .toolbarBackground(FitPalette.surface, for: .tabBar)
+        .toolbarBackground(.visible, for: .tabBar)
     }
 }
 
@@ -41,7 +86,7 @@ private struct SimpleTab: View {
 
 private struct ProgressTab: View {
     @StateObject private var week = WeeklyProgressModel()
-    @StateObject private var workout = WorkoutSessionModel()
+    @EnvironmentObject private var workout: WorkoutSessionModel
     var body: some View {
         NavigationStack {
             List {
@@ -68,7 +113,9 @@ private struct ProgressTab: View {
                 NavigationLink { HealthDataView() } label: {
                     Label("الأجهزة وبيانات صحتي", systemImage: "heart.text.square")
                 }
-            }.navigationTitle("تقدّمي")
+            }
+            .navigationTitle("تقدّمي")
+            .listStyle(.insetGrouped).scrollContentBackground(.hidden).background(FitPalette.page)
         }
     }
 }
@@ -176,7 +223,7 @@ private struct WeeklyBars: View {
                             VStack(spacing: 3) {
                                 Text(point.value.map { $0.formatted(.number.precision(.fractionLength(0...1))) } ?? "—").font(.caption2)
                                 RoundedRectangle(cornerRadius: 4)
-                                    .fill(point.value == nil ? Color.secondary.opacity(0.18) : Color.teal)
+                                    .fill(point.value == nil ? FitPalette.stroke.opacity(0.65) : FitPalette.brand)
                                     .frame(height: max(3, 58 * CGFloat((point.value ?? 0) / maxValue)))
                                 Text(point.day.formatted(.dateTime.weekday(.narrow))).font(.caption2)
                             }.frame(maxWidth: .infinity)
@@ -307,7 +354,7 @@ private final class WorkoutSessionModel: ObservableObject {
 }
 
 private struct WorkoutTab: View {
-    @StateObject private var model = WorkoutSessionModel()
+    @EnvironmentObject private var model: WorkoutSessionModel
     @State private var selectedDay = Calendar.current.component(.weekday, from: Date()) - 1
     @State private var selectedMove: RoutineMove?
     private var day: RoutineDay { RoutineDay.all[min(max(selectedDay, 0), 5)] }
@@ -366,6 +413,7 @@ private struct WorkoutTab: View {
                 Section("سجل هذا الجهاز") { Text("الحصص المحفوظة: \(model.savedCount)").foregroundStyle(.secondary) }
             }
             .navigationTitle("تماريني")
+            .listStyle(.insetGrouped).scrollContentBackground(.hidden).background(FitPalette.page)
             .sheet(item: $selectedMove) { move in
                 NavigationStack {
                     List {
@@ -375,7 +423,10 @@ private struct WorkoutTab: View {
                         Text("الشرح والجولات والتكرارات والراحة والمقطع المطابق غير متوفرين لهذا التمرين في المصدر العام. ما أضفنا جرعة أو فيديو تخميني.")
                             .foregroundStyle(.secondary)
                         Button("رجوع للحصة") { selectedMove = nil }
-                    }.navigationTitle("تفاصيل التمرين").toolbar { ToolbarItem(placement: .topBarTrailing) { Button("تم") { selectedMove = nil } } }
+                    }
+                    .navigationTitle("تفاصيل التمرين")
+                    .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("تم") { selectedMove = nil } } }
+                    .listStyle(.insetGrouped).scrollContentBackground(.hidden).background(FitPalette.page)
                 }
                 .presentationDetents([.medium, .large])
             }
@@ -402,9 +453,38 @@ private struct FoodEntry: Identifiable, Codable {
     var date = Date()
     var meal: String
     var name: String
+    var serving = ""
     var calories: Double
+    var caloriesPer100g: Double?
     var protein: Double?
+    var proteinPer100g: Double?
+    var ingredients = ""
+    var barcode = ""
+
+    enum CodingKeys: String, CodingKey { case id, date, meal, name, serving, calories, caloriesPer100g, protein, proteinPer100g, ingredients, barcode }
+    init(id: UUID = UUID(), date: Date = Date(), meal: String, name: String, serving: String = "", calories: Double,
+         caloriesPer100g: Double? = nil, protein: Double? = nil, proteinPer100g: Double? = nil, ingredients: String = "", barcode: String = "") {
+        self.id = id; self.date = date; self.meal = meal; self.name = name; self.serving = serving
+        self.calories = calories; self.caloriesPer100g = caloriesPer100g; self.protein = protein
+        self.proteinPer100g = proteinPer100g; self.ingredients = ingredients; self.barcode = barcode
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        date = try c.decodeIfPresent(Date.self, forKey: .date) ?? Date()
+        meal = try c.decodeIfPresent(String.self, forKey: .meal) ?? "سناك"
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        serving = try c.decodeIfPresent(String.self, forKey: .serving) ?? ""
+        calories = try c.decodeIfPresent(Double.self, forKey: .calories) ?? 0
+        caloriesPer100g = try c.decodeIfPresent(Double.self, forKey: .caloriesPer100g)
+        protein = try c.decodeIfPresent(Double.self, forKey: .protein)
+        proteinPer100g = try c.decodeIfPresent(Double.self, forKey: .proteinPer100g)
+        ingredients = try c.decodeIfPresent(String.self, forKey: .ingredients) ?? ""
+        barcode = try c.decodeIfPresent(String.self, forKey: .barcode) ?? ""
+    }
 }
+
+private enum FoodScanMode: String, Identifiable { case barcode, label; var id: String { rawValue } }
 
 @MainActor
 private final class FoodStore: ObservableObject {
@@ -468,6 +548,7 @@ private struct FoodTab: View {
                 Section { Button { isAdding = true } label: { Label("إضافة وجبة", systemImage: "plus") } }
             }
             .navigationTitle("أكلي")
+            .listStyle(.insetGrouped).scrollContentBackground(.hidden).background(FitPalette.page)
             .sheet(isPresented: $isAdding) { FoodEntryEditor(meals: meals) { store.save($0) } }
             .sheet(item: $editing) { entry in FoodEntryEditor(meals: meals, entry: entry) { store.save($0) } }
         }
@@ -503,6 +584,7 @@ private struct FoodGoalsView: View {
                 .foregroundStyle(.red)
         }
         .navigationTitle("الأهداف اليومية")
+        .scrollContentBackground(.hidden).background(FitPalette.page)
         .onAppear { calories = calorieGoal > 0 ? String(Int(calorieGoal)) : ""; protein = proteinGoal > 0 ? String(Int(proteinGoal)) : "" }
     }
 }
@@ -533,6 +615,7 @@ private struct FoodEntryEditor: View {
                 }.disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || parseArabicNumber(calories) == nil)
             }
             .navigationTitle(entry == nil ? "إضافة وجبة" : "تعديل وجبة")
+            .scrollContentBackground(.hidden).background(FitPalette.page)
             .onAppear {
                 guard let entry else { return }
                 meal = entry.meal; name = entry.name; calories = String(entry.calories); protein = entry.protein.map { String($0) } ?? ""
@@ -620,6 +703,7 @@ private struct HabitEditor: View {
                 Text("مثال للخطة البديلة: إذا ضاق وقتي، بسوي دقيقتين فقط.").font(.footnote).foregroundStyle(.secondary)
                 Button("إضافة") { onSave(name, alternative); dismiss() }.disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }.navigationTitle("إضافة عادة")
+                .scrollContentBackground(.hidden).background(FitPalette.page)
             .toolbar { ToolbarItemGroup(placement: .topBarTrailing) { Button("إلغاء") { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
@@ -707,18 +791,43 @@ final class StepsModel: ObservableObject {
 struct StepsView: View {
     let openTraining: () -> Void
     @StateObject private var model = StepsModel()
+    @EnvironmentObject private var workout: WorkoutSessionModel
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
+                    VStack(alignment: .leading, spacing: 14) {
+                        HStack(spacing: 12) {
+                            FitBrandMark()
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("WEJDAN FIT").font(.caption.weight(.heavy)).tracking(1.2)
+                                Text("رحلتك، بطريقتك").font(.caption).foregroundStyle(.white.opacity(0.85))
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        Text("أهلًا بكِ في فيت وجدان").font(.system(.title2, design: .serif, weight: .bold))
+                        Text("اختاري اللي يناسب وقتك وطاقتك اليوم.").font(.subheadline).foregroundStyle(.white.opacity(0.9))
+                        Button(action: openTraining) {
+                            Label(workout.session?.status == .active || workout.session?.status == .paused ? "كمّلي التمرين" : "ابدئي تمرين اليوم",
+                                  systemImage: "figure.run")
+                                .frame(maxWidth: .infinity, minHeight: 48)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.white)
+                        .foregroundStyle(Color(hex: 0x303E77))
+                    }
+                    .padding(18)
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(FitPalette.hero, in: RoundedRectangle(cornerRadius: 23, style: .continuous))
+                }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 8, trailing: 16))
+                Section {
                     NavigationLink { CycleCalendarView() } label: {
                         Label("تقويم الدورة", systemImage: "calendar")
                     }
-                    Button(action: openTraining) {
-                        Label("ابدئي تمرين اليوم", systemImage: "figure.run")
-                    }
-                    .buttonStyle(.borderedProminent)
                 }
                 TodayHabitsSection()
                 TodayHealthSummary(refreshSteps: { await model.read(requestAccess: false) })
@@ -759,7 +868,13 @@ struct StepsView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .navigationTitle("اليوم · فيت وجدان")
+            .navigationTitle("اليوم")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(FitPalette.surface, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(FitPalette.page)
         }
     }
 
@@ -1018,6 +1133,7 @@ struct HealthDataView: View {
             }
         }
         .navigationTitle("بيانات صحتي")
+        .listStyle(.insetGrouped).scrollContentBackground(.hidden).background(FitPalette.page)
     }
 }
 
@@ -1130,9 +1246,9 @@ private struct CycleCalendarView: View {
                             Button { selectedDay = calendar.startOfDay(for: date) } label: {
                                 VStack(spacing: 2) {
                                     Text(date.formatted(.dateTime.day())).frame(maxWidth: .infinity, minHeight: 44)
-                                    Circle().fill(count > 0 ? Color.teal : .clear).frame(width: 5, height: 5)
+                                    Circle().fill(count > 0 ? FitPalette.brand : .clear).frame(width: 5, height: 5)
                                 }
-                                .background(calendar.isDate(date, inSameDayAs: selectedDay) ? Color.teal.opacity(0.16) : .clear,
+                                .background(calendar.isDate(date, inSameDayAs: selectedDay) ? FitPalette.brand.opacity(0.16) : .clear,
                                             in: RoundedRectangle(cornerRadius: 8))
                             }.buttonStyle(.plain).accessibilityLabel("\(date.formatted(date: .complete, time: .omitted))، \(count > 0 ? "سجلات: \(count)" : "لا سجل ظاهر")")
                         } else { Color.clear.frame(height: 42) }
@@ -1154,6 +1270,7 @@ private struct CycleCalendarView: View {
             if model.failed { Text("تعذّرت القراءة. تحققي من «صحتي» وحاولي مرة ثانية.").foregroundStyle(.secondary) }
         }
         .navigationTitle("تقويم الدورة")
+        .listStyle(.insetGrouped).scrollContentBackground(.hidden).background(FitPalette.page)
         .onChange(of: scenePhase) { if $0 == .background { model.clear() } }
         .onDisappear { model.clear() }
     }
@@ -1199,6 +1316,7 @@ private struct HealthGroupView: View {
             if reader.ran { Button("إخفاء القراءات", role: .destructive) { reader.clear() } }
         }
         .navigationTitle(group.id)
+        .listStyle(.insetGrouped).scrollContentBackground(.hidden).background(FitPalette.page)
         .onDisappear { reader.clear() }
         .onChange(of: scenePhase) { state in if state == .background { reader.clear() } }
     }

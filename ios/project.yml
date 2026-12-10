@@ -14,8 +14,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.wejdan.fit.healthpreview
         SWIFT_VERSION: "5.0"
         GENERATE_INFOPLIST_FILE: YES
-        CURRENT_PROJECT_VERSION: 7
-        MARKETING_VERSION: "0.2.6"
+        CURRENT_PROJECT_VERSION: 8
+        MARKETING_VERSION: "0.2.7"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_CFBundleDisplayName: "فيت · صحتي"
         INFOPLIST_KEY_NSHealthShareUsageDescription: "يعرض فيت وجدان الفئات التي تختارين قراءتها من صحتي، على هذا الجهاز فقط."
