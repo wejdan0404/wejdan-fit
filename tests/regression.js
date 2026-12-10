@@ -15,6 +15,70 @@ class Clock extends Date {
   static now() { return clock; }
 }
 
+{
+  const initialClock = clock;
+  const late = makeEnv();
+  click(late, 'skip-setup');
+  const sessionDate = late.today();
+  submit(late, 'fitApprovalForm', { id: 'walk', note: 'توجيه تجريبي', confirmed: 'on' });
+  click(late, 'fit-quick');
+  submit(late, 'fitStartForm', { activity: 'walk' });
+  submit(late, 'fitBeforeForm', { before: '2' });
+  clock += 86400000;
+  const reopened = makeEnv();
+  const currentDate = reopened.today();
+  click(reopened, 'fit-open');
+  assert.match(reopened.el('app').innerHTML, new RegExp(`data-action="fit-log" data-date="${sessionDate}"`));
+  assert.match(reopened.routines.progress(), new RegExp(`data-action="fit-log" data-date="${sessionDate}"`));
+  click(reopened, 'fit-log', { date: sessionDate });
+  assert.match(reopened.el('modalRoot').innerHTML, new RegExp(`name="date" value="${sessionDate}"`));
+
+  // Keep another day on record while submitting the earlier session.
+  submit(reopened, 'fitStartForm', { activity: 'rest' });
+  const readSessions = () => reopened.getState().program.sessions;
+  const restSnapshot = JSON.stringify(readSessions()[currentDate]);
+  submit(reopened, 'fitLogForm', { date: currentDate, minutes: '4', effort: '3', after: '3' });
+  assert.equal(JSON.stringify(readSessions()[currentDate]), restSnapshot, 'rest stays unchanged');
+  click(reopened, 'fit-log', { date: sessionDate });
+  submit(reopened, 'fitLogForm', { date: sessionDate, minutes: '4', effort: '3', after: '3' });
+  assert.equal(readSessions()[sessionDate].done, true);
+  assert.equal(readSessions()[sessionDate].minutes, 4);
+  assert.equal(readSessions()[sessionDate].effort, 3);
+  assert.equal(readSessions()[sessionDate].until, null);
+  assert.equal(readSessions()[sessionDate].before, 2);
+  assert.equal(JSON.stringify(readSessions()[currentDate]), restSnapshot, 'late logging changes only the original session');
+  assert.equal(reopened.routines.needsReview(), true);
+  assert.match(reopened.el('app').innerHTML, new RegExp(`data-action="fit-next" data-date="${sessionDate}"`));
+  clock += 2 * 86400000;
+  assert.notEqual(reopened.today(), currentDate);
+  click(reopened, 'fit-next', { date: sessionDate });
+  const followUpForm = reopened.el('modalRoot').innerHTML;
+  assert.ok(followUpForm.includes(`الحصة <time datetime="${sessionDate}">`));
+  assert.ok(followUpForm.includes(`المتابعة عن يوم <time datetime="${currentDate}">`));
+  assert.ok(!followUpForm.includes(`datetime="${reopened.today()}"`));
+  submit(reopened, 'fitNextForm', { date: sessionDate, next: '2' });
+  assert.equal(makeEnv().getState().program.sessions[sessionDate].next, 2, 'late logs and follow-up survive reload');
+  const olderDate = '2026-11-01';
+  const recentRecovery = Object.fromEntries(Array.from({ length: 14 }, (_, index) =>
+    ['2026-11-' + (index + 15), JSON.parse(restSnapshot)]));
+  const backup = reopened.getState();
+  reopened.importJSON({ text: JSON.stringify({ ...backup, program: {
+    ...backup.program, sessions: { ...recentRecovery,
+      [olderDate]: { ...readSessions()[sessionDate], done: false, minutes: null, next: null }
+    }
+  } }) });
+  const oldLogButton = new RegExp(`data-action="fit-log" data-date="${olderDate}"`);
+  assert.match(reopened.routines.progress(), oldLogButton, 'an unfinished session beyond the latest 14 remains discoverable');
+  click(reopened, 'fit-log', { date: olderDate });
+  assert.match(reopened.el('modalRoot').innerHTML, new RegExp(`name="date" value="${olderDate}"`));
+  submit(reopened, 'fitLogForm', { date: olderDate, minutes: '4', effort: '', after: '2' });
+  assert.equal(makeEnv().getState().program.sessions[olderDate].minutes, 4);
+  assert.doesNotMatch(reopened.routines.progress(), oldLogButton, 'the completed session leaves the unfinished list');
+  clock = initialClock;
+  data.clear();
+  console.log('PASS: late session logging and dated symptom follow-up');
+}
+
 function makeEnv() {
   const elements = new Map();
   const el = id => {
@@ -71,7 +135,7 @@ submit(env, 'fitStartForm', { activity: 'moves', 'move-glute': 'on' });
 submit(env, 'fitBeforeForm', { before: '2' });
 assert.equal(state().program.sessions[start].mode, 'short');
 assert.equal(state().program.sessions[start].until - state().program.sessions[start].startedAt, 300000);
-submit(env, 'fitLogForm', { minutes: '3', effort: '2', after: '3' });
+submit(env, 'fitLogForm', { date: start, minutes: '3', effort: '2', after: '3' });
 assert.equal(state().program.sessions[start].minutes, 3);
 assert.equal(env.routines.needsReview(), true);
 assert.ok(!env.routines.canAdvance());
