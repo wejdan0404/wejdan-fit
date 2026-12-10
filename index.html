@@ -17,16 +17,17 @@
   <title>WEJDAN FIT — معاينة الميزات</title>
 </head>
 <body>
-  <a class="skip-link" href="#app">تخطي إلى المحتوى الرئيسي</a>
+  <a class="skip-link" href="#app" data-shell-text="skip">تخطي إلى المحتوى الرئيسي</a>
   <div class="app-shell">
     <div class="review-banner" role="note"><strong>معاينة فيت وجدان</strong> · استخدمي أمثلة فقط. من «المزيد» تقدرين تحملين سجلًا تجريبيًا. جرّبي واجهة التمارين من دون تنفيذ الحركات.</div>
     <header class="topbar">
       <div class="topbar-inner">
         <div class="brand" aria-label="WEJDAN FIT">
           <div class="brand-symbol" aria-hidden="true"><img src="assets/wejdan-w-reversed.svg" alt="" class="brand-logo-svg" loading="eager"><span class="brand-logo-fallback">W</span></div>
-          <div><strong>WEJDAN <em>FIT</em></strong><small>رحلتك، بطريقتك</small></div>
+          <div><strong>WEJDAN <em>FIT</em></strong><small data-shell-text="motto">رحلتك، بطريقتك</small></div>
         </div>
         <div class="header-actions">
+          <button id="shellLanguage" class="icon-button shell-language" type="button" aria-label="لغة التنقل">EN</button>
           <div id="saveIndicator" class="save-indicator" role="status" aria-live="polite" title="سجلاتك تُحفظ على جهازك فقط">● الحفظ المحلي جاهز</div>
           <button id="installHelpBtn" class="icon-button" type="button" aria-label="تثبيت التطبيق على الجوال" title="تثبيت على الجوال"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 17v4h14v-4"/></svg></button>
           <button id="themeSwitch" class="icon-button" type="button" aria-label="تبديل الوضع الليلي والنهاري" title="الوضع الليلي/النهاري">
@@ -37,18 +38,19 @@
       </div>
     </header>
     <div class="main-layout">
-      <aside class="sidebar" aria-label="التنقل الرئيسي">
-        <div class="side-overline">مساحتك الخاصة</div>
+      <aside class="sidebar" aria-label="التنقل الرئيسي" data-shell-label="mainNav">
+        <div class="side-overline" data-shell-text="space">مساحتك الخاصة</div>
         <nav id="sideNav"></nav>
-        <div class="sidebar-bottom"><div class="mini-bloom">✳</div><strong>مو سباق.</strong><span>كل خطوة محسوبة لكِ.</span></div>
+        <div class="sidebar-bottom"><div class="mini-bloom">✳</div><strong data-shell-text="pace">مو سباق.</strong><span data-shell-text="encouragement">كل خطوة محسوبة لكِ.</span></div>
       </aside>
-      <main id="app" class="main-content" tabindex="-1"></main>
+      <main id="app" lang="ar" dir="rtl" class="main-content" tabindex="-1"></main>
     </div>
-    <nav id="bottomNav" class="bottom-nav" aria-label="التنقل على الجوال"></nav>
+    <nav id="bottomNav" class="bottom-nav" aria-label="التنقل على الجوال" data-shell-label="mobileNav"></nav>
   </div>
-  <div id="toast" role="status" aria-live="polite"></div>
-  <div id="modalRoot"></div>
+  <div lang="ar" dir="rtl" id="toast" role="status" aria-live="polite"></div>
+  <div lang="ar" dir="rtl" id="modalRoot"></div>
   <div id="celebration" aria-hidden="true"></div>
+  <script src="fit-shell.js"></script>
   <script src="routines.js"></script>
   <script src="meals.js"></script>
   <script src="meal-tools.js"></script>

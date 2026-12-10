@@ -6,17 +6,40 @@ targets:
   FitSteps:
     type: application
     platform: iOS
-    sources: [FitSteps]
+    sources:
+      - path: FitSteps
+      - path: WebApp
+        type: folder
+        buildPhase: resources
     dependencies:
       - sdk: HealthKit.framework
+      - sdk: WebKit.framework
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.wejdan.fit.healthpreview
         SWIFT_VERSION: "5.0"
         GENERATE_INFOPLIST_FILE: YES
-        CURRENT_PROJECT_VERSION: 8
-        MARKETING_VERSION: "0.3.2"
+        CURRENT_PROJECT_VERSION: 9
+        MARKETING_VERSION: "0.3.3"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_CFBundleDisplayName: "فيت · صحتي"
         INFOPLIST_KEY_NSHealthShareUsageDescription: "يعرض فيت وجدان الفئات التي تختارين قراءتها من صحتي، على هذا الجهاز فقط."
         CODE_SIGN_ENTITLEMENTS: FitSteps/FitSteps.entitlements
+  FitStepsUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: FitSteps
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+schemes:
+  FitSteps:
+    build:
+      targets:
+        FitSteps: all
+        FitStepsUITests: [test]
+    test:
+      targets: [FitStepsUITests]

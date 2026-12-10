@@ -10,6 +10,7 @@ struct FitStepsApp: App {
 
 private struct FitTabsView: View {
     @State private var tab: Int = 0
+    @State private var sharedWorkspace = false
     @StateObject private var training = FocusTrainingStore()
     var body: some View {
         TabView(selection: $tab) {
@@ -20,13 +21,14 @@ private struct FitTabsView: View {
                     training.start(day, short: true, practice: false, trial: nil)
                 }
                 tab = 1
-            }, openFood: { tab = 2 }).tag(0).tabItem { Label("اليوم", systemImage: "sun.max") }
+            }, openFood: { tab = 2 }, openWorkspace: { sharedWorkspace = true }).tag(0).tabItem { Label("اليوم", systemImage: "sun.max") }
             WorkoutLandingView().tag(1).tabItem { Label("تماريني", systemImage: "figure.strengthtraining.traditional") }
             NutritionView().tag(2).tabItem { Label("أكلي", systemImage: "fork.knife") }
             ProgressViewScreen().tag(3).tabItem { Label("تقدّمي", systemImage: "chart.xyaxis.line") }
         }
         .environmentObject(training)
         .tint(.purple)
+        .fullScreenCover(isPresented: $sharedWorkspace) { SharedWorkspaceView() }
     }
 }
 
@@ -761,6 +763,7 @@ final class StepsModel: ObservableObject {
 struct StepsView: View {
     var openTraining: () -> Void = {}
     var openFood: () -> Void = {}
+    var openWorkspace: () -> Void = {}
     @EnvironmentObject private var training: FocusTrainingStore
     @StateObject private var model = StepsModel()
 
@@ -774,6 +777,14 @@ struct StepsView: View {
     var body: some View {
         NavigationStack {
             List {
+                Section("نفس واجهة الويب") {
+                    Button(action: openWorkspace) {
+                        Label("افتحي واجهة فيت المشتركة", systemImage: "rectangle.on.rectangle")
+                            .frame(minHeight: 44)
+                    }.accessibilityIdentifier("openFitSharedWorkspace")
+                    Text("تشتغل من داخل التطبيق بعرض الشاشة. سجلاتها منفصلة، و«صحتي» تظل متاحة من الشريط العلوي.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
                 Section("تمرينك التالي") {
                     Text("افتحي حصة اليوم أو كمّلي من المكان اللي وقفتي فيه.")
                         .font(.footnote).foregroundStyle(.secondary)
