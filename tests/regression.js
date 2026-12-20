@@ -38,7 +38,7 @@ function makeEnv() {
     FormData: class { constructor(form) { this.data = form.data; } entries() { return Object.entries(this.data); } },
     FileReader: class { readAsText(file) { this.result = file.text; this.onload(); } }
   });
-  ['routines.js', 'meals.js'].forEach(file => vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context));
+  ['exercise-catalog.js', 'routines.js', 'meals.js'].forEach(file => vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context));
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8').replace(
     /init\(\);\s*\}\)\(\);\s*$/,
     'globalThis.test={getState:()=>state,handleClick,handleSubmit,today,importJSON,workoutHistory,nutrientCoverage,routines,food,weeklySnapshot};init();})();'
@@ -64,13 +64,35 @@ assert.equal(state().foodPlan.mode, 'habits');
 assert.equal(env.routines.planDay(), 0);
 click(env, 'fit-quick');
 assert.match(env.el('app').innerHTML, /القصيرة|قصيرة/);
+assert.match(env.el('app').innerHTML, /Seated glute squeeze/);
+assert.match(env.el('app').innerHTML, /مقطع مطابق غير متحقق منه/);
+assert.doesNotMatch(env.el('app').innerHTML, /سجّلي يوم تعافٍ/);
 submit(env, 'fitStartForm', { activity: 'moves', 'move-glute': 'on' });
 assert.equal(state().program.sessions[start], undefined, 'unapproved movement stays closed');
 submit(env, 'fitApprovalForm', { id: 'glute', note: 'توجيه الحركة', confirmed: 'on' });
-submit(env, 'fitStartForm', { activity: 'moves', 'move-glute': 'on' });
+submit(env, 'fitApprovalForm', { id: 'curl', note: 'توجيه', confirmed: 'on' });
+submit(env, 'fitApprovalForm', { id: 'hip', note: 'توجيه', confirmed: 'on' });
+submit(env, 'fitStartForm', { activity: 'moves', 'move-glute': 'on', 'move-curl': 'on', 'move-hip': 'on' });
 submit(env, 'fitBeforeForm', { before: '2' });
 assert.equal(state().program.sessions[start].mode, 'short');
-assert.equal(state().program.sessions[start].until - state().program.sessions[start].startedAt, 300000);
+assert.equal(state().program.sessions[start].until, null, 'no fixed session timer');
+assert.equal(state().program.sessions[start].selected.length, 3);
+click(env, 'fit-move-next');
+assert.equal(state().program.sessions[start].currentMove, 1);
+submit(env, 'fitRestForm', { seconds: '75' });
+assert.equal(state().program.sessions[start].restUntil, clock + 75000);
+const resumed = makeEnv();
+assert.equal(resumed.getState().program.sessions[start].currentMove, 1, 'position persists on reload');
+assert.equal(resumed.getState().program.sessions[start].restUntil, clock + 75000, 'rest timer persists on reload');
+click(resumed, 'fit-quick');
+assert.match(resumed.el('app').innerHTML, /Seated hamstring curl/);
+click(resumed, 'fit-rest-stop');
+assert.equal(resumed.getState().program.sessions[start].restUntil, null);
+click(resumed, 'fit-revoke', { id: 'curl' });
+assert.match(resumed.el('app').innerHTML, /إذن هذه الحركة غير مسجّل/);
+assert.doesNotMatch(resumed.el('app').innerHTML, /<details open class="card feature-section"><summary><strong>ثني الركبة/);
+
+
 submit(env, 'fitLogForm', { minutes: '3', effort: '2', after: '3' });
 assert.equal(state().program.sessions[start].minutes, 3);
 assert.equal(env.routines.needsReview(), true);
