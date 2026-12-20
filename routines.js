@@ -154,6 +154,21 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
     return days[day].moves.filter(id => get().approvals[id]);
   }
 
+  function exerciseCards(ids) {
+    const catalog = window.FitExerciseCatalog || {};
+    return ids.map(id => {
+      const item = catalog[id];
+      if (!item) return '';
+      const prescription = get().approvals[id];
+      return `<details class="card feature-section"><summary><strong>${esc(movements[id])}</strong> <span class="subtle">${prescription ? 'إذن مسجّل' : 'تحتاج مراجعة'}</span></summary>
+        <p lang="en" dir="ltr">${esc(item.en)}</p><p><strong>الأدوات:</strong> ${esc(item.equipment)}</p>
+        <p><strong>البداية:</strong> ${esc(item.start)}</p><p><strong>الخطوات:</strong> ${esc(item.steps)}</p>
+        <p><strong>إشارات الأداء:</strong> ${esc(item.cues)}</p><p><strong>أخطاء شائعة:</strong> ${esc(item.mistakes)}</p>
+        <p><strong>الجولات والعدّات والراحة:</strong> ${prescription ? esc(prescription) : 'يحددها المختص؛ لم تُعتمد بعد.'}</p>
+        <p><strong>المقطع:</strong> مقطع مطابق غير متحقق منه بعد.</p></details>`;
+    }).join('');
+  }
+
   function homeCard() {
     const entry = get().sessions[today()];
     const day = entry?.day ?? planDay();
@@ -161,7 +176,7 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
       <div><h2 id="homePlan">تمرين اليوم</h2><span class="card-sub">اليوم ${fmt(day + 1)} · الأسبوع ${fmt(get().week)} من ٢٤</span></div>
       ${entry ? '<span class="tag good">سجّلتِ خطوة اليوم</span>' : ''}</div>
       <h3>${days[day].title}</h3>
-      <div class="actions-row"><button class="btn primary" data-action="fit-quick">${day === 6 ? 'خيارات التعافي' : 'ابدئي بخمس دقائق'}</button>
+      <div class="actions-row"><button class="btn primary" data-action="fit-quick">${day === 6 ? 'خيارات التعافي' : 'ابدئي الحصة'}</button>
       <button class="btn outline" data-action="fit-open">عرض خطة اليوم</button></div></section>`;
   }
 
@@ -174,7 +189,7 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
     const unlocked = approvedFor(index, variant);
     const walkReady = Boolean(get().approvals.walk && !needsReview());
     const previous = get().sessions[dayOffset(date, -1)];
-    const count = variant === 'short' ? 1 : 2;
+    const count = variant === 'short' ? 3 : 5;
     const showNotes = session && session.activity === 'moves';
     return `${pageHeader('تماريني', 'ستة أيام بتقسيم ثابت ويوم تعافٍ، مع مساحة لتعديل مناسب لطاقتك.')}
     ${previous?.done && previous.activity !== 'rest' && previous.next === null && !previous.nextSymptoms ? `<div class="alert feature-section">
@@ -189,13 +204,12 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
         ${!session.done && session.until ? '<output class="timer-num num" id="starterClock" aria-label="الوقت المتبقي"></output>' : ''}
         ${showNotes ? session.selected.map(id => `<p><strong>${movements[id]}</strong>${get().approvals[id] ? `<br>${esc(get().approvals[id])}` : ''}</p>`).join('') : ''}
         ${session.activity !== 'rest' ? `<button class="btn primary" data-action="fit-log">${session.done ? 'تعديل التسجيل' : 'إنهاء وتسجيل الحصة'}</button>` : ''}` :
-        `<p class="subtle">${variant === 'full' ? 'استهدفي مدة جدولك ضمن ما وافق عليه المختص. الأيام ٥ و٦ أخف.' : variant === 'short' ? 'خمس دقائق كبداية اختيارية. تقدرين توقفين قبلها وتسجّلين اللي سويتيه.' : 'تقدرين تختارين الراحة أو مشيًا خفيفًا إذا كان مسموحًا لك.'}</p>
+        `<p class="subtle">${variant === 'full' ? 'استهدفي مدة جدولك ضمن ما وافق عليه المختص. الأيام ٥ و٦ أخف.' : variant === 'short' ? 'النسخة القصيرة حتى ثلاث حركات مصرّح بها، وفق ما يناسبك.' : 'تقدرين تختارين الراحة أو مشيًا خفيفًا إذا كان مسموحًا لك.'}</p>
         <form id="fitStartForm">
           ${unlocked.length ? `<fieldset class="fit-fieldset"><legend>اختاري حتى ${fmt(count)} من الحركات المصرّح بها</legend>
             ${unlocked.map(id => `<label class="fit-check"><input type="checkbox" name="move-${id}">${movements[id]}</label>`).join('')}</fieldset>
             <button class="btn primary" type="submit" name="activity" value="moves">ابدئي بالحركات المختارة</button>` : ''}
           ${walkReady ? '<button class="btn secondary" type="submit" name="activity" value="walk">ابدئي مشيًا خفيفًا</button>' : ''}
-          <button class="btn outline" type="submit" name="activity" value="rest">سجّلي يوم تعافٍ</button>
         </form>`}
       </section>
       <section class="card"><div class="card-header"><div><h2>خطة الستة أشهر</h2><span class="card-sub">الأسبوع ${fmt(get().week)} من ٢٤</span></div></div>
@@ -205,6 +219,7 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
         ${get().week < stages.length ? `<button class="btn secondary small" data-action="fit-week" data-id="1" ${canAdvance() ? '' : 'disabled'}>الأسبوع التالي</button>` : ''}</div>
         ${get().week < stages.length && !canAdvance() ? '<p class="subtle">لتسجيل الانتقال، يلزم تسجيل آخر حصة حركة مقرّة واستجابة الألم قبلها وبعدها واليوم التالي، مع استقرار الأعراض.</p>' : ''}
       </section>
+      <section class="card"><h2>تفاصيل الحركات</h2><p class="subtle">الأسماء والشرح من ملف الخطة؛ الحركات مسودة حتى يراجع المختص ملاءمتها ويحدد الجرعة. الفيديو غير المعتمد لا يُعرض.</p>${exerciseCards(session?.activity === 'moves' ? session.selected : day.moves)}</section>
       <section class="card"><h2>أيام الأسبوع</h2><ol class="plan-days">${days.map((item, i) =>
         `<li ${i === index ? 'aria-current="step"' : ''}>${item.title} ${i === index ? '<span class="tag">اليوم</span>' : ''}</li>`).join('')}</ol>
         <details><summary>فاتك يوم؟ عدّلي الجدول</summary><p class="subtle">تقدرين تكمّلين اليوم بجدوله الحالي أو تبدئين من أي يوم في التقسيم. سجلّك يبقى محفوظ.</p>
@@ -227,7 +242,7 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
     const activity = data.activity;
     if (!['moves', 'walk', 'rest'].includes(activity)) return;
     const selected = approvedFor(index, variant).filter(id => data['move-' + id] === 'on');
-    if (activity === 'moves' && (!selected.length || selected.length > (variant === 'short' ? 1 : 2) ||
+    if (activity === 'moves' && (!selected.length || selected.length > (variant === 'short' ? 3 : 5) ||
       ['curl', 'heel'].every(id => selected.includes(id)) || ['chair', 'knee'].every(id => selected.includes(id)))) {
       return toast('اختاري عدد الحركات المسموح، وواحدة فقط من الحركات البديلة.');
     }
@@ -236,7 +251,7 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
       const now = Date.now();
       const entry = { day: index, week: get().week, changedAt: now, mode: activity === 'rest' ? 'recovery' : variant, activity,
         selected: activity === 'moves' ? selected : [], startedAt: now,
-        until: variant === 'short' && activity !== 'rest' ? now + 300000 : null,
+        until: null,
         done: activity === 'rest', minutes: activity === 'rest' ? 0 : null,
         effort: null, before, after: null, next: null, symptoms: false, nextSymptoms: false };
       const saved = changeProgram({ sessions: { ...get().sessions, [today()]: entry } },
