@@ -89,6 +89,8 @@ function restoreProgram(raw, validDate) {
       week: Number.isInteger(entry.week) && entry.week >= 1 && entry.week <= stages.length ? entry.week : 1,
       changedAt: numberOrNull(entry.changedAt, 1, Number.MAX_SAFE_INTEGER),
       selected: Array.isArray(entry.selected) ? entry.selected.filter(id => days[entry.day].moves.includes(id)) : [],
+      currentMove: Number.isInteger(entry.currentMove) && entry.currentMove >= 0 && entry.currentMove < (Array.isArray(entry.selected) ? entry.selected.filter(id => days[entry.day].moves.includes(id)).length : 0) ? entry.currentMove : 0,
+      restUntil: numberOrNull(entry.restUntil, 1, Number.MAX_SAFE_INTEGER),
       startedAt: numberOrNull(entry.startedAt, 1, Number.MAX_SAFE_INTEGER),
       until: numberOrNull(entry.until, 1, Number.MAX_SAFE_INTEGER),
       done: entry.done === true,
@@ -169,6 +171,22 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
     }).join('');
   }
 
+  function sessionPlayer(session) {
+    if (!session || session.activity !== 'moves' || session.done || !session.selected.length) return '';
+    const index = Math.min(session.currentMove || 0, session.selected.length - 1);
+    const id = session.selected[index];
+    const eligible = !!get().approvals[id] && !needsReview();
+    return `<div class="feature-section"><h3>الحركة ${fmt(index + 1)} من ${fmt(session.selected.length)}</h3>
+      ${eligible ? exerciseCards([id]).replace('<details ', '<details open ') : `<div class="alert warn">إذن هذه الحركة غير مسجّل حاليًا أو تحتاجين مراجعة الأعراض. لا تتابعيها قبل المراجعة.</div>`}
+      <div class="actions-row"><button class="btn outline small" data-action="fit-move-prev" ${index === 0 ? 'disabled' : ''}>السابقة</button>
+      <button class="btn secondary small" data-action="fit-move-next" ${index === session.selected.length - 1 ? 'disabled' : ''}>التالية</button></div>
+      <p class="subtle">التنقل بين البطاقات لا يسجل الحركة كمكتملة. يُحفظ موضعك على هذا الجهاز.</p>
+      <form id="fitRestForm"><label class="field">مدة الراحة بالثواني حسب توجيه المختص<input name="seconds" type="number" inputmode="numeric" min="1" max="600" required></label>
+      <button class="btn outline small" type="submit">ابدئي مؤقت الراحة</button>
+      <button class="btn-plain" type="button" data-action="fit-rest-stop">إيقاف المؤقت</button></form>
+      <output id="restClock" role="status" aria-live="polite"></output></div>`;
+  }
+
   function homeCard() {
     const entry = get().sessions[today()];
     const day = entry?.day ?? planDay();
@@ -202,7 +220,7 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
       <p>${day.limit}</p>
       ${session ? `<p class="subtle">${modes[variant]} · ${session.done ? 'سُجّلت' : 'بدأتِ الحصة'}${session.minutes === null ? '' : ' · ' + fmt(session.minutes) + ' دقيقة'}</p>
         ${!session.done && session.until ? '<output class="timer-num num" id="starterClock" aria-label="الوقت المتبقي"></output>' : ''}
-        ${showNotes ? session.selected.map(id => `<p><strong>${movements[id]}</strong>${get().approvals[id] ? `<br>${esc(get().approvals[id])}` : ''}</p>`).join('') : ''}
+        ${showNotes ? sessionPlayer(session) : ''}
         ${session.activity !== 'rest' ? `<button class="btn primary" data-action="fit-log">${session.done ? 'تعديل التسجيل' : 'إنهاء وتسجيل الحصة'}</button>` : ''}` :
         `<p class="subtle">${variant === 'full' ? 'استهدفي مدة جدولك ضمن ما وافق عليه المختص. الأيام ٥ و٦ أخف.' : variant === 'short' ? 'النسخة القصيرة حتى ثلاث حركات مصرّح بها، وفق ما يناسبك.' : 'تقدرين تختارين الراحة أو مشيًا خفيفًا إذا كان مسموحًا لك.'}</p>
         <form id="fitStartForm">
@@ -250,7 +268,7 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
     const startActivity = before => {
       const now = Date.now();
       const entry = { day: index, week: get().week, changedAt: now, mode: activity === 'rest' ? 'recovery' : variant, activity,
-        selected: activity === 'moves' ? selected : [], startedAt: now,
+        selected: activity === 'moves' ? selected : [], currentMove: 0, restUntil: null, startedAt: now,
         until: null,
         done: activity === 'rest', minutes: activity === 'rest' ? 0 : null,
         effort: null, before, after: null, next: null, symptoms: false, nextSymptoms: false };
@@ -301,6 +319,14 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
     } else if (name === 'fit-mode' && Object.hasOwn(modes, id)) {
       mode = id;
       render(true);
+    } else if (name === 'fit-move-prev' || name === 'fit-move-next') {
+      const entry = get().sessions[today()];
+      if (!entry || entry.done || entry.activity !== 'moves' || !entry.selected.length) return;
+      const next = Math.max(0, Math.min(entry.selected.length - 1, (entry.currentMove || 0) + (name === 'fit-move-next' ? 1 : -1)));
+      changeProgram({ sessions: { ...get().sessions, [today()]: { ...entry, currentMove: next, restUntil: null } } });
+    } else if (name === 'fit-rest-stop') {
+      const entry = get().sessions[today()];
+      if (entry && !entry.done && entry.activity === 'moves') changeProgram({ sessions: { ...get().sessions, [today()]: { ...entry, restUntil: null } } });
     } else if (name === 'fit-log') logSession();
     else if (name === 'fit-next' && validDate(button.dataset.date)) followUp(button.dataset.date);
     else if (name === 'fit-approval' && Object.hasOwn(movements, id)) {
@@ -327,13 +353,20 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
     } else if (name === 'fit-calendar') downloadCalendar();
   }
 
-  const formIds = ['fitStartForm', 'fitBeforeForm', 'fitLogForm', 'fitNextForm', 'fitApprovalForm', 'fitScheduleForm', 'fitReminderForm', 'fitWeekForm', 'fitHoldForm'];
+  const formIds = ['fitStartForm', 'fitBeforeForm', 'fitLogForm', 'fitNextForm', 'fitApprovalForm', 'fitScheduleForm', 'fitReminderForm', 'fitWeekForm', 'fitHoldForm', 'fitRestForm'];
 
   function submit(id, data) {
     if (!formIds.includes(id)) return false;
     const date = today();
     const sessions = get().sessions;
     const updateEntry = (date, patch, message) => changeProgram({ sessions: { ...sessions, [date]: { ...sessions[date], ...patch, changedAt: Date.now() } } }, message);
+    if (id === 'fitRestForm') {
+      const entry = sessions[date];
+      if (entry && !entry.done && entry.activity === 'moves' && validNumber(data.seconds, 1, 600) && Number.isInteger(Number(data.seconds))) {
+        updateEntry(date, { restUntil: Date.now() + Number(data.seconds) * 1000 }, 'بدأ مؤقت الراحة.');
+        tick();
+      } else toast('اختاري وقتًا من ثانية إلى ٦٠٠ ثانية.');
+    }
     if (id === 'fitStartForm') startSession(data);
     if (id === 'fitBeforeForm' && pendingStart?.date === date && !sessions[date] && !needsReview() && validNumber(data.before, 0, 10)) {
       const { startActivity } = pendingStart;
@@ -347,7 +380,7 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
     }
     if (id === 'fitLogForm' && sessions[date] && validNumber(data.minutes, 0, 300) &&
       (data.effort === '' || validNumber(data.effort, 1, 10)) && (data.after === '' || validNumber(data.after, 0, 10))) {
-      updateEntry(date, { done: true, until: null, minutes: Number(data.minutes), effort: data.effort === '' ? null : Number(data.effort),
+      updateEntry(date, { done: true, until: null, restUntil: null, minutes: Number(data.minutes), effort: data.effort === '' ? null : Number(data.effort),
         after: data.after === '' ? null : Number(data.after), symptoms: data.symptoms === 'on' }, 'انحفظت حصتك ♡');
     }
     if (id === 'fitNextForm' && validDate(data.date) && sessions[data.date]?.done && date >= dayOffset(data.date, 1) && validNumber(data.next, 0, 10)) {
@@ -423,6 +456,11 @@ function createRoutines({ getState, today, dayOffset, prettyDate, validDate, val
       const left = Math.max(0, Math.ceil((entry.until - Date.now()) / 1000));
       timer.textContent = left ? Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') :
         'انتهت الخمس دقائق. سجّلي ما سويتيه.';
+    }
+    const rest = document.getElementById('restClock');
+    if (rest) {
+      const remaining = entry?.restUntil ? Math.max(0, Math.ceil((entry.restUntil - Date.now()) / 1000)) : null;
+      rest.textContent = remaining === null ? '' : remaining ? 'الراحة المتبقية: ' + Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0') : 'انتهى وقت الراحة.';
     }
     if (get().reminder && !entry && planDay() !== 6 && lastReminder !== date &&
       new Date().toTimeString().slice(0, 5) === get().reminder) {
